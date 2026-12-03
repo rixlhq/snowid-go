@@ -1,5 +1,5 @@
 module github.com/qeeqez/snowid
 
-go 1.25
+go 1.27
 
-toolchain go1.27.3
+toolchain go1.27.4
