@@ -2,6 +2,22 @@
 
 SnowID Go is a high-performance, distributed-ready Snowflake ID generator for Go. It generates 64-bit, time-sorted, unique identifiers with zero allocations and thread-safe implementation.
 
+## [1.1.1](https://github.com/rixlhq/snowid-go/compare/v1.1.0...v1.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **readme:** add Brazilian Portuguese translation ([bae5645](https://github.com/rixlhq/snowid-go/commit/bae564568b7f12710175116b87fd3e55bd4a02e4))
+* **readme:** add French translation ([b310ec0](https://github.com/rixlhq/snowid-go/commit/b310ec0bfdb191ac2b8bc93d2f1f28a6d59f9c97))
+* **readme:** add German translation ([60931e3](https://github.com/rixlhq/snowid-go/commit/60931e39cfab960a0fa9e8d95af4c725d82176e8))
+* **readme:** add Indonesian translation ([d6928d3](https://github.com/rixlhq/snowid-go/commit/d6928d373267049cccb574464e847e612d09b9e4))
+* **readme:** add Japanese translation ([ae9bd9f](https://github.com/rixlhq/snowid-go/commit/ae9bd9f26da11e5b261d34773395abe0a1bbee90))
+* **readme:** add Korean translation ([6cbf3e0](https://github.com/rixlhq/snowid-go/commit/6cbf3e0d0448ebb0eae6e763efdd02ba06fa6d26))
+* **readme:** add Russian translation ([093f616](https://github.com/rixlhq/snowid-go/commit/093f6169443349982c12a9ef5426f510382c4f7c))
+* **readme:** add Simplified Chinese translation ([0e80606](https://github.com/rixlhq/snowid-go/commit/0e80606371f0302e9755223121ee2305a5cbc2c0))
+* **readme:** add Spanish translation ([19de6fb](https://github.com/rixlhq/snowid-go/commit/19de6fb0a9ad21d4fb2806257da69a2d96407582))
+* **readme:** add Turkish translation ([c410b39](https://github.com/rixlhq/snowid-go/commit/c410b393ca5fda5c95150b366b5b520930073181))
+
 ## [1.1.0](https://github.com/rixlhq/snowid-go/compare/v1.0.0...v1.1.0) (2026-12-23)
 
 
