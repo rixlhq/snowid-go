@@ -18,10 +18,7 @@ func main() {
 
 	fmt.Println("=== Basic Usage ===")
 	// Generate a new ID
-	id, err := node.Generate()
-	if err != nil {
-		log.Fatal(err)
-	}
+	id := node.Generate()
 
 	// Print the ID
 	fmt.Printf("Generated ID: %d\n", id)
@@ -46,10 +43,7 @@ func main() {
 	}
 
 	// Generate an ID with custom epoch
-	customID, err := customNode.Generate()
-	if err != nil {
-		log.Fatal(err)
-	}
+	customID := customNode.Generate()
 
 	customParts := customNode.Decompose(customID)
 	customTime := customNode.Time(customID)
@@ -71,11 +65,7 @@ func main() {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			id, err := node.Generate()
-			if err != nil {
-				log.Printf("Error generating ID: %v", err)
-				return
-			}
+			id := node.Generate()
 			idChan <- id
 		}()
 	}
@@ -106,10 +96,7 @@ func main() {
 	count := 100000
 	start := time.Now()
 	for i := 0; i < count; i++ {
-		_, err := node.Generate()
-		if err != nil {
-			log.Fatal(err)
-		}
+		node.Generate()
 	}
 	duration := time.Since(start)
 	opsPerSec := float64(count) / duration.Seconds()

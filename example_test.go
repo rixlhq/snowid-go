@@ -9,6 +9,19 @@ import (
 	"github.com/rixlhq/snowid-go"
 )
 
+func Example() {
+	node, err := snowid.NewNode(1)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	first := node.Generate()
+	second := node.Generate()
+
+	fmt.Println(second > first)
+	// Output: true
+}
+
 func ExampleNewNode() {
 	_, err := snowid.NewNode(5000)
 	fmt.Println(err)

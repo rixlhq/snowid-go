@@ -1,68 +1,64 @@
 package snowid
 
-import (
-	"errors"
-	"fmt"
-	"time"
-)
+import "time"
 
-var (
-	ErrTimeMovedBackwards = errors.New("time has moved backwards")
-	ErrSequenceOverflow   = errors.New("sequence overflow")
-)
+// The state of a node is one number, its position: timestamp<<sequenceBits | sequence. The
+// position after the last sequence of a millisecond is sequence 0 of the next millisecond, so
+// "the next ID, in the next millisecond if this one is full" is a plain +1.
+//
+// Generate reserves a position with one atomic add, which never fails or retries
+// when goroutines compete. Only catching up with the clock uses compare-and-swap.
+//
+// The position only goes up, so IDs are unique and increasing whatever the clock does.
 
-// Generate creates and returns a unique snowid ID.
-func (n *Node) Generate() (uint64, error) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-
-	var now int64
-	if n.mockTime != nil {
-		now = *n.mockTime
-	} else {
-		now = time.Now().UnixMilli()
-	}
-
-	timestamp := now - n.epoch
-	if timestamp < 0 || timestamp > maxTimestamp {
-		return 0, fmt.Errorf("timestamp out of range: %d", timestamp)
-	}
-
-	if timestamp < n.time {
-		diff := n.time - timestamp
-		if diff > 5 { // Tolerance for small clock drifts (e.g. NTP updates)
-			return 0, ErrTimeMovedBackwards
-		}
-
-		timestamp = n.time
-	}
-
-	if n.time == timestamp {
-		n.sequence = (n.sequence + 1) & n.sequenceMask
-		if n.sequence == 0 {
-			// Sequence overflow - need to wait for next millisecond
-			if n.mockTime != nil {
-				// In mock mode, cannot wait for time to advance
-				return 0, ErrSequenceOverflow
-			}
-
-			for timestamp <= n.time {
-				timestamp = time.Now().UnixMilli() - n.epoch
-			}
-		}
-	} else {
-		n.sequence = 0
-	}
-
-	n.time = timestamp
-
-	return uint64(timestamp)<<timestampShift | n.nodePrefix | n.sequence, nil
+// Generate returns a new ID. Each ID is larger than the ones the node returned before.
+//
+// It never waits. When a millisecond has no IDs left, Generate moves on to the next one, so under
+// sustained load timestamps can run ahead of the clock.
+func (n *Node) Generate() uint64 {
+	return n.idAt(n.next(n.floor(n.now())))
 }
 
-// setMockTime sets a mock time for testing purposes.
-func (n *Node) setMockTime(t *int64) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
+// now returns the current time in milliseconds since the epoch. A clock that is set to a time
+// before the epoch counts as the epoch.
+func (n *Node) now() uint64 {
+	return uint64(max(time.Now().UnixMilli()-n.epoch, 0))
+}
 
-	n.mockTime = t
+// next reserves one position. floor is the first position of the current millisecond.
+func (n *Node) next(floor uint64) uint64 {
+	position := n.state.Add(1)
+	if position < floor {
+		// The position is in a past millisecond. Nobody else can get it, so skip it.
+		return n.catchUp(floor)
+	}
+
+	return position
+}
+
+// catchUp reserves a position for a node that is behind the clock. It is floor, the first position
+// of the current millisecond.
+func (n *Node) catchUp(floor uint64) uint64 {
+	for {
+		current := n.state.Load()
+		if current+1 >= floor {
+			// Another goroutine caught up.
+			return n.state.Add(1)
+		}
+
+		if n.state.CompareAndSwap(current, floor) {
+			return floor
+		}
+	}
+}
+
+// floor returns the first position of a millisecond.
+func (n *Node) floor(timestamp uint64) uint64 {
+	return timestamp << n.sequenceBits
+}
+
+// idAt returns the ID for a position. After 2163 with the default epoch, the timestamp no longer
+// fits and starts again from 0.
+func (n *Node) idAt(position uint64) uint64 {
+	return position>>n.sequenceBits<<timestampShift | n.nodePrefix | position&n.sequenceMask
 }
