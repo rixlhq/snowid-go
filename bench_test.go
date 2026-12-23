@@ -2,6 +2,7 @@ package snowid
 
 import (
 	"fmt"
+	"sync"
 	"testing"
 )
 
@@ -31,6 +32,39 @@ func BenchmarkGenerateParallel(b *testing.B) {
 // BenchmarkEightGoroutines generates 1,024 IDs in each of 8 goroutines per operation, with one
 
 // node for all of them or a node for each.
+
+func BenchmarkEightGoroutines(b *testing.B) {
+	const goroutines = 8
+
+	shared := make([]*Node, goroutines)
+	own := make([]*Node, goroutines)
+
+	for i := range goroutines {
+		own[i] = newTestNode(b, i)
+		shared[i] = own[0]
+	}
+
+	b.Run("shared", func(b *testing.B) { benchmarkGoroutines(b, shared) })
+	b.Run("own", func(b *testing.B) { benchmarkGoroutines(b, own) })
+}
+
+func benchmarkGoroutines(b *testing.B, nodes []*Node) {
+	b.Helper()
+
+	for b.Loop() {
+		var wg sync.WaitGroup
+
+		for _, node := range nodes {
+			wg.Go(func() {
+				for range benchBatch {
+					node.Generate()
+				}
+			})
+		}
+
+		wg.Wait()
+	}
+}
 
 // BenchmarkGenerate1024 compares a loop with one GenerateBatch call.
 

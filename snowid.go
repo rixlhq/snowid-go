@@ -31,6 +31,9 @@ const (
 	// timestampShift is also the number of bits that the node ID and the sequence share.
 	timestampShift = 22
 	maxTimestamp   = 1<<timestampBits - 1
+
+	// cacheLineSize is the largest cache line of the common 64-bit CPUs (Apple silicon).
+	cacheLineSize = 128
 )
 
 // ErrInvalidNodeID is returned by [NewNode] when the node ID is negative or doesn't fit in the
@@ -52,6 +55,10 @@ type Node struct {
 	nodePrefix   uint64 // the node ID, shifted into place
 	sequenceMask uint64
 	sequenceBits uint8
+
+	// Keep the state of two nodes on different cache lines, so goroutines that use different
+	// nodes don't slow each other down.
+	_ [cacheLineSize]byte
 }
 
 // Parts holds the three parts of an ID.
