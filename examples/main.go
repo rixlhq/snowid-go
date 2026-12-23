@@ -40,7 +40,7 @@ func main() {
 	fmt.Println("\n=== Custom Epoch ===")
 	// Create a Node with custom epoch
 	customEpoch := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-	customNode, err := snowid.NewNodeWithEpoch(1, customEpoch)
+	customNode, err := snowid.NewNode(1, snowid.WithEpoch(customEpoch))
 	if err != nil {
 		log.Fatal(err)
 	}
