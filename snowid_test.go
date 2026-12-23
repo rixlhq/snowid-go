@@ -125,6 +125,11 @@ func TestAllNodeBits(t *testing.T) {
 		if got := node.Decompose(math.MaxUint64); got != want {
 			t.Errorf("%d node bits: Decompose(MaxUint64) = %+v, want %+v", nodeBits, got, want)
 		}
+
+		// Compose the same parts again.
+		if got := node.idAt(maxTimestamp<<node.sequenceBits | node.sequenceMask); got != math.MaxUint64 {
+			t.Errorf("%d node bits: largest ID = %d, want MaxUint64", nodeBits, got)
+		}
 	}
 }
 

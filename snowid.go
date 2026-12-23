@@ -16,13 +16,13 @@
 //		log.Fatal(err)
 //	}
 //
-//	id, err := node.Generate()
+//	id := node.Generate()
 package snowid
 
 import (
 	"errors"
 	"fmt"
-	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -37,17 +37,15 @@ const (
 // node bits.
 var ErrInvalidNodeID = errors.New("snowid: invalid node ID")
 
-// Node generates IDs for one node ID. It is safe for concurrent use.
+// Node generates IDs for one node ID. It is safe for concurrent use and needs no lock.
 //
 // Give every Node that runs at the same time its own node ID. Two nodes with the same node ID
 // can generate the same IDs.
 //
 // Use [NewNode] to create a Node, and don't copy it.
 type Node struct {
-	mu       sync.Mutex
-	time     int64
-	sequence uint64
-	mockTime *int64
+	// state is the last position that was handed out. See generate.go.
+	state atomic.Uint64
 
 	// The fields below never change after NewNode.
 	epoch        int64  // Unix time in milliseconds
