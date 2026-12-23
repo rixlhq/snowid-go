@@ -120,3 +120,27 @@ func ExampleNode_TryGenerateBatch() {
 	fmt.Println(len(ids[:written]))
 	// Output: 4096
 }
+
+func ExampleEncodeBase62() {
+	fmt.Println(snowid.EncodeBase62(151819733950271234))
+	// Output: BDKpYLONVK
+}
+
+func ExampleAppendBase62() {
+	buf := make([]byte, 0, snowid.MaxBase62Len)
+	buf = snowid.AppendBase62(buf, 151819733950271234)
+
+	fmt.Printf("%s\n", buf)
+	// Output: BDKpYLONVK
+}
+
+func ExampleDecodeBase62() {
+	id, err := snowid.DecodeBase62("BDKpYLONVK")
+	fmt.Println(id, err)
+
+	_, err = snowid.DecodeBase62("not an ID")
+	fmt.Println(err)
+	// Output:
+	// 151819733950271234 <nil>
+	// snowid: invalid Base62 character: ' ' at index 3
+}

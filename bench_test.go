@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 )
 
 const benchBatch = 1024
@@ -30,9 +31,7 @@ func BenchmarkGenerateParallel(b *testing.B) {
 }
 
 // BenchmarkEightGoroutines generates 1,024 IDs in each of 8 goroutines per operation, with one
-
 // node for all of them or a node for each.
-
 func BenchmarkEightGoroutines(b *testing.B) {
 	const goroutines = 8
 
@@ -67,7 +66,6 @@ func benchmarkGoroutines(b *testing.B, nodes []*Node) {
 }
 
 // BenchmarkGenerate1024 compares a loop with one GenerateBatch call.
-
 func BenchmarkGenerate1024(b *testing.B) {
 	ids := make([]uint64, benchBatch)
 
@@ -95,7 +93,6 @@ func BenchmarkGenerate1024(b *testing.B) {
 }
 
 // BenchmarkTryGenerate uses 6 node bits, so a millisecond has IDs for all the calls made in it.
-
 func BenchmarkTryGenerate(b *testing.B) {
 	node := newTestNode(b, 1, WithNodeBits(minNodeBits))
 	failed := 0
@@ -113,9 +110,7 @@ func BenchmarkTryGenerate(b *testing.B) {
 }
 
 // BenchmarkTryGenerateBatch reports how many IDs a call writes. Most calls find the millisecond
-
 // used up, because a batch takes far less time than its share of one.
-
 func BenchmarkTryGenerateBatch(b *testing.B) {
 	node := newTestNode(b, 1, WithNodeBits(minNodeBits))
 	ids := make([]uint64, benchBatch)
@@ -130,4 +125,72 @@ func BenchmarkTryGenerateBatch(b *testing.B) {
 	b.ReportMetric(float64(written)/float64(b.N), "ids/op")
 }
 
+func BenchmarkGenerateBase62(b *testing.B) {
+	node := newTestNode(b, 1)
+
+	b.Run("string", func(b *testing.B) {
+		b.ReportAllocs()
+
+		for b.Loop() {
+			node.GenerateBase62()
+		}
+	})
+
+	b.Run("append", func(b *testing.B) {
+		buf := make([]byte, 0, MaxBase62Len)
+
+		b.ReportAllocs()
+
+		for b.Loop() {
+			AppendBase62(buf, node.Generate())
+		}
+	})
+}
+
+func BenchmarkBase62(b *testing.B) {
+	const id = 151819733950271234
+
+	var text string // outside the loop, so the string can't stay on the stack
+
+	buf := make([]byte, 0, MaxBase62Len)
+
+	b.Run("encode", func(b *testing.B) {
+		b.ReportAllocs()
+
+		for b.Loop() {
+			text = EncodeBase62(id)
+		}
+	})
+
+	b.Run("append", func(b *testing.B) {
+		b.ReportAllocs()
+
+		for b.Loop() {
+			AppendBase62(buf, id)
+		}
+	})
+
+	b.Run("decode", func(b *testing.B) {
+		b.ReportAllocs()
+
+		for b.Loop() {
+			_, _ = DecodeBase62(text)
+		}
+	})
+}
+
+func BenchmarkDecompose(b *testing.B) {
+	node := newTestNode(b, 1)
+	id := node.Generate()
+
+	for b.Loop() {
+		node.Decompose(id)
+	}
+}
+
 // BenchmarkTimeNow is the part of Generate that reads the clock.
+func BenchmarkTimeNow(b *testing.B) {
+	for b.Loop() {
+		time.Now()
+	}
+}
