@@ -54,6 +54,23 @@ func TestGenerateConcurrently(t *testing.T) {
 	}
 }
 
+func TestGenerateBatchConcurrently(t *testing.T) {
+	node := newTestNode(t, 1, WithNodeBits(maxNodeBits))
+
+	runConcurrently(t, 16, func(int) []uint64 {
+		var ids []uint64
+
+		for size := range 100 {
+			batch := make([]uint64, size)
+			node.GenerateBatch(batch)
+
+			ids = append(ids, batch...)
+		}
+
+		return ids
+	})
+}
+
 // TestAllMethodsConcurrently mixes the methods that use an atomic add with the ones that use
 
 // compare-and-swap, with only 64 IDs per millisecond.

@@ -1,8 +1,11 @@
 package snowid
 
 import (
+	"fmt"
 	"testing"
 )
+
+const benchBatch = 1024
 
 func BenchmarkGenerate(b *testing.B) {
 	node := newTestNode(b, 1)
@@ -30,6 +33,32 @@ func BenchmarkGenerateParallel(b *testing.B) {
 // node for all of them or a node for each.
 
 // BenchmarkGenerate1024 compares a loop with one GenerateBatch call.
+
+func BenchmarkGenerate1024(b *testing.B) {
+	ids := make([]uint64, benchBatch)
+
+	for _, nodeBits := range []int{6, 10, 16} {
+		node := newTestNode(b, 1, WithNodeBits(nodeBits))
+
+		b.Run(fmt.Sprintf("loop/nodeBits=%d", nodeBits), func(b *testing.B) {
+			b.ReportAllocs()
+
+			for b.Loop() {
+				for i := range ids {
+					ids[i] = node.Generate()
+				}
+			}
+		})
+
+		b.Run(fmt.Sprintf("batch/nodeBits=%d", nodeBits), func(b *testing.B) {
+			b.ReportAllocs()
+
+			for b.Loop() {
+				node.GenerateBatch(ids)
+			}
+		})
+	}
+}
 
 // BenchmarkTryGenerate uses 6 node bits, so a millisecond has IDs for all the calls made in it.
 

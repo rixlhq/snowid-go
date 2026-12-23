@@ -76,3 +76,16 @@ func ExampleNode_Time() {
 	fmt.Println(node.Time(151819733950271234))
 	// Output: 2025-02-22 22:37:25.248 +0000 UTC
 }
+
+func ExampleNode_GenerateBatch() {
+	node, err := snowid.NewNode(1)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	ids := make([]uint64, 1024)
+	node.GenerateBatch(ids)
+
+	fmt.Println(ids[1023] > ids[0])
+	// Output: true
+}
