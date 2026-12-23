@@ -6,7 +6,7 @@ import "time"
 // position after the last sequence of a millisecond is sequence 0 of the next millisecond, so
 // "the next ID, in the next millisecond if this one is full" is a plain +1.
 //
-// Generate reserves a position with one atomic add, which never fails or retries
+// Generate and GenerateBatch reserve positions with one atomic add, which never fails or retries
 // when goroutines compete. Only catching up with the clock uses compare-and-swap.
 //
 // The position only goes up, so IDs are unique and increasing whatever the clock does.
@@ -17,6 +17,19 @@ import "time"
 // sustained load timestamps can run ahead of the clock.
 func (n *Node) Generate() uint64 {
 	return n.idAt(n.next(n.floor(n.now())))
+}
+
+// GenerateBatch fills ids with new IDs in increasing order. It is much faster than calling
+// [Node.Generate] in a loop.
+//
+// Like Generate it never waits, and a batch that doesn't fit in the current millisecond continues
+// in the next ones.
+func (n *Node) GenerateBatch(ids []uint64) {
+	if len(ids) == 0 {
+		return
+	}
+
+	n.fill(ids, n.reserve(n.now(), uint64(len(ids))))
 }
 
 // now returns the current time in milliseconds since the epoch. A clock that is set to a time
@@ -30,25 +43,55 @@ func (n *Node) next(floor uint64) uint64 {
 	position := n.state.Add(1)
 	if position < floor {
 		// The position is in a past millisecond. Nobody else can get it, so skip it.
-		return n.catchUp(floor)
+		return n.catchUp(floor, 1)
 	}
 
 	return position
 }
 
-// catchUp reserves a position for a node that is behind the clock. It is floor, the first position
-// of the current millisecond.
-func (n *Node) catchUp(floor uint64) uint64 {
+// reserve reserves count positions in a row and returns the first.
+func (n *Node) reserve(now, count uint64) uint64 {
+	floor := n.floor(now)
+
+	// Check before the add, so a batch never takes and skips positions in the past. The state
+	// never goes down, so the check still holds when the add runs.
+	if n.state.Load()+1 >= floor {
+		return n.state.Add(count) - count + 1
+	}
+
+	return n.catchUp(floor, count)
+}
+
+// catchUp reserves count positions for a node that is behind the clock. They start at floor, the
+// first position of the current millisecond. It returns the first position.
+func (n *Node) catchUp(floor, count uint64) uint64 {
 	for {
 		current := n.state.Load()
 		if current+1 >= floor {
 			// Another goroutine caught up.
-			return n.state.Add(1)
+			return n.state.Add(count) - count + 1
 		}
 
-		if n.state.CompareAndSwap(current, floor) {
+		if n.state.CompareAndSwap(current, floor+count-1) {
 			return floor
 		}
+	}
+}
+
+// fill writes the IDs for the positions from first on.
+func (n *Node) fill(ids []uint64, first uint64) {
+	for len(ids) > 0 {
+		// IDs in the same millisecond are consecutive numbers.
+		left := n.sequenceMask + 1 - first&n.sequenceMask
+		count := min(left, uint64(len(ids)))
+		id := n.idAt(first)
+
+		for i := range ids[:count] {
+			ids[i] = id + uint64(i)
+		}
+
+		ids = ids[count:]
+		first += count
 	}
 }
 
