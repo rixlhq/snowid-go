@@ -1,4 +1,4 @@
-module github.com/qeeqez/snowid
+module github.com/rixlhq/snowid-go
 
 go 1.27
 
