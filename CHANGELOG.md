@@ -2,6 +2,29 @@
 
 SnowID Go is a high-performance, distributed-ready Snowflake ID generator for Go. It generates 64-bit, time-sorted, unique identifiers with zero allocations and thread-safe implementation.
 
+## [1.1.0](https://github.com/rixlhq/snowid-go/compare/v1.0.0...v1.1.0) (2026-12-23)
+
+
+### Features
+
+* **base62:** encode and decode IDs as Base62 ([115a1c1](https://github.com/rixlhq/snowid-go/commit/115a1c167d471c4487b65e5f9a5aecc60c841eab))
+* **config:** set node bits and epoch with options ([43b7e4b](https://github.com/rixlhq/snowid-go/commit/43b7e4b995103c354b2ad5f78c2248441581bc07))
+* **generator:** add TryGenerate and TryGenerateBatch ([c51d58b](https://github.com/rixlhq/snowid-go/commit/c51d58b186ad229672092a1b78c64d77f6ea078e))
+* **generator:** generate IDs without a lock, a wait or an error ([0c7665e](https://github.com/rixlhq/snowid-go/commit/0c7665e045c2cf5a4712b942b65873df8063745e))
+* **generator:** generate many IDs in one call with GenerateBatch ([5fec07d](https://github.com/rixlhq/snowid-go/commit/5fec07d67905297793635cc6364611b80a50dca4))
+* **node:** say node ID instead of machine ID ([b27a4cc](https://github.com/rixlhq/snowid-go/commit/b27a4ccb23ce9491bc825bcd1cbb4c8ba8f77a56))
+
+
+### Bug Fixes
+
+* **docs:** rework README and correct behavior ([2dd9145](https://github.com/rixlhq/snowid-go/commit/2dd9145c0973df023f88bd4937234cb1fdfd4b20))
+* rename module to github.com/rixlhq/snowid-go ([8a9c5c8](https://github.com/rixlhq/snowid-go/commit/8a9c5c8fb901da2a30b82ef19e8000aea1a41534))
+
+
+### Performance Improvements
+
+* **generator:** keep each node on its own cache lines ([b09338b](https://github.com/rixlhq/snowid-go/commit/b09338b168f2e0d80be561fc7f23d045e50c1b2b))
+
 ## 1.0.0 (2026-01-28)
 
 ### Features
