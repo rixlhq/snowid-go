@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	// Create a new Node with machine ID 1
+	// Create a new Node with node ID 1
 	node, err := snowid.NewNode(1)
 	if err != nil {
 		log.Fatal(err)
@@ -30,7 +30,7 @@ func main() {
 	parts := node.Decompose(id)
 	fmt.Printf("Components:\n")
 	fmt.Printf("  Timestamp: %d\n", parts.Timestamp)
-	fmt.Printf("  Machine ID: %d\n", parts.MachineID)
+	fmt.Printf("  Node ID: %d\n", parts.NodeID)
 	fmt.Printf("  Sequence: %d\n", parts.Sequence)
 
 	// Get the time at which the ID was generated
@@ -58,7 +58,7 @@ func main() {
 	fmt.Printf("Time since epoch: %v\n", customTime.Sub(customEpoch))
 	fmt.Printf("Components:\n")
 	fmt.Printf("  Timestamp: %d\n", customParts.Timestamp)
-	fmt.Printf("  Machine ID: %d\n", customParts.MachineID)
+	fmt.Printf("  Node ID: %d\n", customParts.NodeID)
 	fmt.Printf("  Sequence: %d\n", customParts.Sequence)
 
 	fmt.Println("\n=== Concurrent Generation ===")

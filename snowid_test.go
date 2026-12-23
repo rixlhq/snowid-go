@@ -10,20 +10,20 @@ import (
 
 func TestNewNode(t *testing.T) {
 	tests := []struct {
-		name      string
-		machineID int64
-		wantErr   bool
+		name    string
+		nodeID  int64
+		wantErr bool
 	}{
-		{"valid machine ID", 123, false},
-		{"zero machine ID", 0, false},
-		{"max machine ID", maxMachineID, false},
-		{"negative machine ID", -1, true},
-		{"too large machine ID", maxMachineID + 1, true},
+		{"valid node ID", 123, false},
+		{"zero node ID", 0, false},
+		{"max node ID", maxNodeID, false},
+		{"negative node ID", -1, true},
+		{"too large node ID", maxNodeID + 1, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			node, err := NewNode(tt.machineID)
+			node, err := NewNode(tt.nodeID)
 			if tt.wantErr {
 				if err == nil {
 					t.Error("expected error, got nil")
@@ -33,8 +33,8 @@ func TestNewNode(t *testing.T) {
 					t.Errorf("unexpected error: %v", err)
 				}
 
-				if node.machineID != tt.machineID {
-					t.Errorf("machine ID = %v, want %v", node.machineID, tt.machineID)
+				if node.nodeID != tt.nodeID {
+					t.Errorf("node ID = %v, want %v", node.nodeID, tt.nodeID)
 				}
 			}
 		})
@@ -46,10 +46,10 @@ func TestNewNodeWithEpoch(t *testing.T) {
 	pastTime := time.Now().Add(-time.Hour)
 
 	tests := []struct {
-		name      string
-		machineID int64
-		epoch     time.Time
-		wantErr   bool
+		name    string
+		nodeID  int64
+		epoch   time.Time
+		wantErr bool
 	}{
 		{"valid epoch", 123, pastTime, false},
 		{"future epoch", 123, futureTime, true},
@@ -57,7 +57,7 @@ func TestNewNodeWithEpoch(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			node, err := NewNodeWithEpoch(tt.machineID, tt.epoch)
+			node, err := NewNodeWithEpoch(tt.nodeID, tt.epoch)
 			if tt.wantErr {
 				if err == nil {
 					t.Error("expected error, got nil")
@@ -202,9 +202,9 @@ func TestNode_Decompose(t *testing.T) {
 
 	decomposed := node.Decompose(id)
 
-	// Check machine ID
-	if decomposed.MachineID != 123 {
-		t.Errorf("machine ID = %v, want 123", decomposed.MachineID)
+	// Check node ID
+	if decomposed.NodeID != 123 {
+		t.Errorf("node ID = %v, want 123", decomposed.NodeID)
 	}
 
 	// Check sequence (should be 0 or small number)
@@ -323,14 +323,14 @@ func TestNode_TimeAccuracy(t *testing.T) {
 func TestNode_IDComponents(t *testing.T) {
 	tests := []struct {
 		timestamp int64
-		machineID int64
+		nodeID    int64
 		sequence  int64
 	}{
 		{0, 0, 0},                            // All zeros
 		{int64((uint64(1) << 42) - 1), 0, 0}, // Max timestamp
-		{0, maxMachineID, 0},                 // Max machine ID
+		{0, maxNodeID, 0},                    // Max node ID
 		{0, 0, maxSequence},                  // Max sequence
-		{int64((uint64(1) << 42) - 1), maxMachineID, maxSequence}, // All max values
+		{int64((uint64(1) << 42) - 1), maxNodeID, maxSequence}, // All max values
 		{1234567, 789, 4000}, // Random values
 	}
 
@@ -435,8 +435,8 @@ func TestNode_ClockDrift(t *testing.T) {
 
 		// Verify ID components
 		decomposed := node.Decompose(id)
-		if decomposed.MachineID != 1 {
-			t.Errorf("machine ID = %v, want 1 (id=%v)", decomposed.MachineID, id)
+		if decomposed.NodeID != 1 {
+			t.Errorf("node ID = %v, want 1 (id=%v)", decomposed.NodeID, id)
 		}
 
 		if decomposed.Timestamp != timestamp+1 {
@@ -458,8 +458,8 @@ func TestNode_ClockDrift(t *testing.T) {
 		}
 
 		decomposed := node.Decompose(id)
-		if decomposed.MachineID != 1 {
-			t.Errorf("machine ID = %v, want 1 (id=%v)", decomposed.MachineID, id)
+		if decomposed.NodeID != 1 {
+			t.Errorf("node ID = %v, want 1 (id=%v)", decomposed.NodeID, id)
 		}
 
 		if decomposed.Timestamp < timestamp {
@@ -620,7 +620,7 @@ func TestNode_TimeComponentValidation(t *testing.T) {
 }
 
 func TestNode_DecompositionEdgeCases(t *testing.T) {
-	node, err := NewNode(maxMachineID)
+	node, err := NewNode(maxNodeID)
 	if err != nil {
 		t.Fatalf("failed to create node: %v", err)
 	}
@@ -632,32 +632,32 @@ func TestNode_DecompositionEdgeCases(t *testing.T) {
 	tests := []struct {
 		name string
 		id   uint64
-		want ID
+		want Parts
 	}{
 		{
 			name: "maximum valid values",
 			id:   maxID,
-			want: ID{
+			want: Parts{
 				Timestamp: maxValidTimestamp,
-				MachineID: maxMachineID,
+				NodeID:    maxNodeID,
 				Sequence:  maxSequence,
 			},
 		},
 		{
 			name: "zero values",
 			id:   0,
-			want: ID{
+			want: Parts{
 				Timestamp: 0,
-				MachineID: 0,
+				NodeID:    0,
 				Sequence:  0,
 			},
 		},
 		{
 			name: "alternating bits",
 			id:   0x555555555555,
-			want: ID{
-				Timestamp: int64(0x555555555555 >> (machineIDBits + sequenceBits)),
-				MachineID: (int64(0x555555555555) >> sequenceBits) & maxMachineID,
+			want: Parts{
+				Timestamp: int64(0x555555555555 >> (nodeIDBits + sequenceBits)),
+				NodeID:    (int64(0x555555555555) >> sequenceBits) & maxNodeID,
 				Sequence:  int64(0x555555555555) & maxSequence,
 			},
 		},
@@ -677,13 +677,13 @@ func TestNode_BitPatternEdgeCases(t *testing.T) {
 	tests := []struct {
 		name      string
 		timestamp int64
-		machineID int64
+		nodeID    int64
 		sequence  int64
 	}{
-		{"all bits set in each component", (1 << timestampBits) - 1, maxMachineID, maxSequence},
-		{"alternating bits in timestamp", 0x555555555555 & ((1 << timestampBits) - 1), maxMachineID, maxSequence},
-		{"alternating bits in sequence", (1 << timestampBits) - 1, maxMachineID, 0x555},
-		{"single bit set in each component", 1 << (timestampBits - 1), 1 << (machineIDBits - 1), 1 << (sequenceBits - 1)},
+		{"all bits set in each component", (1 << timestampBits) - 1, maxNodeID, maxSequence},
+		{"alternating bits in timestamp", 0x555555555555 & ((1 << timestampBits) - 1), maxNodeID, maxSequence},
+		{"alternating bits in sequence", (1 << timestampBits) - 1, maxNodeID, 0x555},
+		{"single bit set in each component", 1 << (timestampBits - 1), 1 << (nodeIDBits - 1), 1 << (sequenceBits - 1)},
 	}
 
 	node, err := NewNode(0)
@@ -754,19 +754,19 @@ func TestNode_MillisecondPrecision(t *testing.T) {
 	}
 }
 
-func TestNode_MaxMachineID(t *testing.T) {
+func TestNode_MaxNodeID(t *testing.T) {
 	node, err := NewNode(0)
 	if err != nil {
 		t.Fatalf("failed to create node: %v", err)
 	}
 
-	got := node.MaxMachineID()
-	if got != maxMachineID {
-		t.Errorf("MaxMachineID() = %v, want %v", got, maxMachineID)
+	got := node.MaxNodeID()
+	if got != maxNodeID {
+		t.Errorf("MaxNodeID() = %v, want %v", got, maxNodeID)
 	}
 
 	if got != 1023 {
-		t.Errorf("MaxMachineID() = %v, want 1023 (default 10-bit config)", got)
+		t.Errorf("MaxNodeID() = %v, want 1023 (default 10-bit config)", got)
 	}
 }
 
