@@ -1,3 +1,4 @@
+// This program shows the main features of snowid.
 package main
 
 import (
@@ -10,97 +11,83 @@ import (
 )
 
 func main() {
-	// Create a new Node with node ID 1
+	// Give every node that runs at the same time its own node ID.
 	node, err := snowid.NewNode(1)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	fmt.Println("=== Basic Usage ===")
-	// Generate a new ID
+	fmt.Println("=== One ID ===")
+
 	id := node.Generate()
-
-	// Print the ID
-	fmt.Printf("Generated ID: %d\n", id)
-
-	// Decompose the ID into its components
 	parts := node.Decompose(id)
-	fmt.Printf("Components:\n")
-	fmt.Printf("  Timestamp: %d\n", parts.Timestamp)
-	fmt.Printf("  Node ID: %d\n", parts.NodeID)
-	fmt.Printf("  Sequence: %d\n", parts.Sequence)
 
-	// Get the time at which the ID was generated
-	t := node.Time(id)
-	fmt.Printf("Generated at: %s\n", t.Format(time.RFC3339Nano))
+	fmt.Printf("ID:         %d\n", id)
+	fmt.Printf("Created at: %s\n", node.Time(id).Format(time.RFC3339Nano))
+	fmt.Printf("Node ID:    %d\n", parts.NodeID)
+	fmt.Printf("Sequence:   %d\n", parts.Sequence)
 
-	fmt.Println("\n=== Custom Epoch ===")
-	// Create a Node with custom epoch
-	customEpoch := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-	customNode, err := snowid.NewNode(1, snowid.WithEpoch(customEpoch))
+	fmt.Println("\n=== Base62 ===")
+
+	text := snowid.EncodeBase62(id)
+
+	decoded, err := snowid.DecodeBase62(text)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	// Generate an ID with custom epoch
-	customID := customNode.Generate()
+	fmt.Printf("%d is %s and back to %d\n", id, text, decoded)
 
-	customParts := customNode.Decompose(customID)
-	customTime := customNode.Time(customID)
-	fmt.Printf("ID with custom epoch: %d\n", customID)
-	fmt.Printf("Generated at: %s\n", customTime.Format(time.RFC3339Nano))
-	fmt.Printf("Time since epoch: %v\n", customTime.Sub(customEpoch))
-	fmt.Printf("Components:\n")
-	fmt.Printf("  Timestamp: %d\n", customParts.Timestamp)
-	fmt.Printf("  Node ID: %d\n", customParts.NodeID)
-	fmt.Printf("  Sequence: %d\n", customParts.Sequence)
+	fmt.Println("\n=== Goroutines ===")
 
-	fmt.Println("\n=== Concurrent Generation ===")
-	// Demonstrate concurrent ID generation
+	ids := make([]uint64, 10)
+
 	var wg sync.WaitGroup
-	idChan := make(chan uint64, 10)
 
-	// Generate 10 IDs concurrently
-	for i := 0; i < 10; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			id := node.Generate()
-			idChan <- id
-		}()
+	for i := range ids {
+		wg.Go(func() {
+			ids[i] = node.Generate()
+		})
 	}
 
-	// Wait for all goroutines to finish
-	go func() {
-		wg.Wait()
-		close(idChan)
-	}()
+	wg.Wait()
 
-	// Collect and print IDs
-	var ids []uint64
-	for id := range idChan {
-		ids = append(ids, id)
+	for _, id := range ids {
+		fmt.Println(id)
 	}
 
-	// Sort and print IDs
-	fmt.Printf("Generated %d unique IDs:\n", len(ids))
-	for i, id := range ids {
-		parts := node.Decompose(id)
-		t := node.Time(id)
-		fmt.Printf("%2d: ID: %d, Time: %s, Seq: %d\n",
-			i+1, id, t.Format("15:04:05.000"), parts.Sequence)
-	}
+	fmt.Println("\n=== Batch ===")
 
-	fmt.Println("\n=== Performance Test ===")
-	// Simple performance test
-	count := 100000
+	batch := make([]uint64, 100_000)
 	start := time.Now()
-	for i := 0; i < count; i++ {
-		node.Generate()
-	}
-	duration := time.Since(start)
-	opsPerSec := float64(count) / duration.Seconds()
 
-	fmt.Printf("Generated %d IDs in %v (%.2f IDs/sec)\n",
-		count, duration, opsPerSec)
+	node.GenerateBatch(batch)
+
+	fmt.Printf("Generated %d IDs in %v\n", len(batch), time.Since(start))
+
+	fmt.Println("\n=== Never ahead of the clock ===")
+
+	// The batch above used more IDs than fit in a millisecond, so the node is ahead of the clock.
+	for {
+		id, ok := node.TryGenerate()
+		if ok {
+			fmt.Printf("Got %d after the clock caught up\n", id)
+
+			break
+		}
+
+		time.Sleep(time.Millisecond)
+	}
+
+	fmt.Println("\n=== Configuration ===")
+
+	epoch := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	custom, err := snowid.NewNode(1, snowid.WithNodeBits(8), snowid.WithEpoch(epoch))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	fmt.Printf("%d nodes with %d IDs per millisecond each\n", custom.MaxNodeID()+1, custom.MaxSequence()+1)
+	fmt.Printf("ID with an epoch of %s: %d\n", custom.Epoch().Format(time.DateOnly), custom.Generate())
 }
