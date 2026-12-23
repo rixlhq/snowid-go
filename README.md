@@ -1,70 +1,26 @@
-# ❄️ SnowID Go
+<div align="center">
+  <a href="https://github.com/rixlhq/snowid-go">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rixlhq/snowid-go/main/assets/snowid-icon-dark.svg">
+      <img alt="SnowID logo" src="assets/snowid-icon-light.svg" height="88">
+    </picture>
+  </a>
+  <h1>SnowID for Go</h1>
+  <p>A Snowflake ID generator with no dependencies.<br>Time-sorted 64-bit IDs, unique across up to 1,024 machines.</p>
 
-[![Test](https://github.com/qeeqez/snowid-go/actions/workflows/test.yml/badge.svg)](https://github.com/qeeqez/snowid-go/actions/workflows/test.yml)
-[![Go Report Card](https://goreportcard.com/badge/github.com/qeeqez/snowid-go)](https://goreportcard.com/report/github.com/qeeqez/snowid-go)
-[![GoDoc](https://godoc.org/github.com/qeeqez/snowid-go?status.svg)](https://godoc.org/github.com/qeeqez/snowid-go)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+<a href="https://rixl.com"><img alt="Made by Rixl" src="https://img.shields.io/badge/MADE%20BY%20RIXL-000000.svg?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjEgMSAzMCAzMCIgZmlsbD0iI2ZmZmZmZiI%2BPHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNCA0aDE0YTggOCAwIDAgMSAzIDE1LjRsNyA4LjZoLTcuNUwxNCAyMGgtMnEtMiAwLTIgMnY2SDR2LTZhOCA4IDAgMCAxIDgtOGg2YTIgMiAwIDAgMCAwLTRINFoiLz48L3N2Zz4%3D&labelColor=000000" height="28"></a>
+<a href="https://github.com/rixlhq/snowid-go/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rixlhq/snowid-go?style=for-the-badge&label=release&labelColor=000000&color=336791" height="28"></a>
+<a href="https://pkg.go.dev/github.com/rixlhq/snowid-go"><img alt="Go reference" src="https://img.shields.io/badge/go-reference-336791?style=for-the-badge&labelColor=000000" height="28"></a>
+<a href="https://github.com/rixlhq/snowid-go/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-336791?style=for-the-badge&labelColor=000000" height="28"></a>
 
-> A Go implementation of a Snowflake-like ID generator with 42-bit timestamp.
+</div>
 
-**Generate 64-bit unique identifiers that are:**
+## Quick start
 
-- ⚡️ Fast (~200ns per ID)
-- 📈 Time-sorted
-- 🔄 Monotonic
-- 🔒 Thread-safe
-- 🌐 Distributed-ready
-- 🎯 Zero allocations
-
-## 🧮 ID Structure
-
-**Example ID**: 151819733950271234
-
-**Default configuration:**
-
-```text
-|------------------------------------------|------------|------------|
-|           TIMESTAMP (42 bits)            | NODE (10)  |  SEQ (12)  |
-|------------------------------------------|------------|------------|
-```
-
-- Timestamp: 42 bits = 139 years from 2024-01-01 (1704067200000)
-- Node ID: 10 bits = 1,024 nodes
-- Sequence: 12 bits = 4,096 IDs/ms/node
-
-## 📊 Performance & Comparisons
-
-### Social Media Platform Configurations
-
-| Platform  | Timestamp | Node Bits | Sequence Bits | Max Nodes |
-|-----------|-----------|-----------|---------------|-----------|
-| Sonyflake | 38        | 16        | 8             | 65,535    |
-| Twitter   | 41        | 10        | 12            | 1,024     |
-| Instagram | 41        | 13        | 10            | 8,192     |
-| Discord   | 42        | 10        | 12            | 1,024     |
-| SnowID Go | 42        | 10        | 12            | 1,024     |
-
-### Node vs Sequence Bits Trade-off
-
-| Node Bits | Max Nodes | IDs/ms/node | Time/ID |
-|-----------|-----------|-------------|---------|
-| 6         | 64        | 65,536      | ~20ns   |
-| 8         | 256       | 16,384      | ~60ns   |
-| 10        | 1,024     | 4,096       | ~200ns  |
-| 12        | 4,096     | 1,024       | ~800ns  |
-| 14        | 16,384    | 256         | ~3.2µs  |
-| 16        | 65,536    | 64          | ~12.8µs |
-
-Choose configuration based on your needs:
-
-- More nodes → Increase node bits (max 16 bits = 65,536 nodes)
-- More IDs per node → Increase sequence bits (min 6 node bits = 64 nodes)
-- Total bits (node + sequence) is fixed at 22 bits
-
-## 🎯 Quick Start
+Requires Go 1.27 or newer.
 
 ```bash
-go get github.com/qeeqez/snowid
+go get github.com/rixlhq/snowid-go
 ```
 
 ```go
@@ -73,141 +29,103 @@ package main
 import (
 	"fmt"
 	"log"
-	"github.com/qeeqez/snowid"
+
+	"github.com/rixlhq/snowid-go"
 )
 
 func main() {
-	// Create a new Node with machine ID 1
 	node, err := snowid.NewNode(1)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	// Generate a new ID
 	id, err := node.Generate()
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	fmt.Printf("Generated ID: %d\n", id)
+	fmt.Println(id)
 }
 ```
 
-## 🔧 Configuration
+The `1` is the machine ID, from 0 to 1023. Give every node that runs at the same time its own number, because two nodes with the same machine ID can produce the same IDs.
+
+## What's in an ID
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rixlhq/snowid-go/main/assets/snowid-layout-dark.svg">
+  <img alt="The uint64 151819733950271234 splits into a 42-bit timestamp, a 10-bit machine ID and a 12-bit sequence. In Base62 the same ID is BDKpYLONVK." src="assets/snowid-layout-light.svg" width="720">
+</picture>
+
+The timestamp comes first, so IDs sort by creation time. You can read each part back:
 
 ```go
-package main
+created := node.Time(id)
 
-import (
-	"fmt"
-	"log"
-	"time"
-	"github.com/qeeqez/snowid"
-)
+parts := node.Decompose(id)
+fmt.Println(created, parts.MachineID, parts.Sequence)
+```
 
-func main() {
-	// Create a Node with custom epoch
-	customEpoch := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
-	node, err := snowid.NewNodeWithEpoch(1, customEpoch)
-	if err != nil {
-		log.Fatal(err)
-	}
+## Goroutines
 
-	// Generate and decompose ID
-	id, _ := node.Generate()
-	parts := node.Decompose(id)
+A node is safe for concurrent use. Create one when your program starts and share it:
 
-	fmt.Printf("ID: %d\n", id)
-	fmt.Printf("Timestamp: %d\n", parts.Timestamp)
-	fmt.Printf("Machine ID: %d\n", parts.MachineID)
-	fmt.Printf("Sequence: %d\n", parts.Sequence)
+```go
+var wg sync.WaitGroup
 
-	// Get generation time
-	t := node.Time(id)
-	fmt.Printf("Generated at: %s\n", t.UTC().Format(time.RFC3339Nano))
+for range 10 {
+	wg.Go(func() {
+		id, err := node.Generate()
+		if err != nil {
+			log.Print(err)
+			return
+		}
+
+		fmt.Println(id)
+	})
+}
+
+wg.Wait()
+```
+
+A node can make 4,096 IDs per millisecond, or about 4 million per second. After that, `Generate` waits for the next millisecond. It doesn't allocate memory.
+
+## Storing and sending IDs
+
+- **Databases:** IDs fit in a signed 64-bit column, such as PostgreSQL's `bigint`, until 2093.
+- **JSON:** JavaScript rounds numbers this large, so send IDs as strings:
+
+```go
+type User struct {
+	ID uint64 `json:"id,string"`
 }
 ```
 
-### ℹ️ Available Methods
+## Custom epoch
+
+Timestamps count from 2024-01-01 UTC and last until 2163. To count from another date, pass your own epoch:
 
 ```go
-// Create a new Node
-node, err := snowid.NewNode(1)
-
-// Generate a new ID
-id, err := node.Generate()
-
-// Extract components
-parts := node.Decompose(id) // Get all components at once
-timestamp := parts.Timestamp // Get timestamp from ID
-machineID := parts.MachineID    // Get machine ID from ID
-sequence := parts.Sequence      // Get sequence from ID
-
-// Get generation time
-time := node.Time(id) // Convert ID to time.Time
-
-// Configuration information
-maxMachineID := node.MaxMachineID() // Get maximum allowed machine ID (1023)
+epoch := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+node, err := snowid.NewNodeWithEpoch(1, epoch)
 ```
 
-## 🔍 Error Handling
+Use the same epoch everywhere. IDs made with different epochs can't be compared, and `Time` returns the wrong date for them.
 
-The library provides specific error types for different scenarios:
+## Errors
 
-- `ErrTimeMovedBackwards`: When system time moves backwards
-- `ErrMachineIDTooLarge`: When machine ID is > 1023
-- `ErrSequenceOverflow`: When sequence number is exhausted
-- `ErrInvalidEpoch`: When epoch is set to a future time
+| Error | Returned by | Cause |
+| --- | --- | --- |
+| `ErrMachineIDTooLarge` | `NewNode`, `NewNodeWithEpoch` | The machine ID isn't between 0 and 1023 |
+| `ErrInvalidEpoch` | `NewNodeWithEpoch` | The epoch is in the future |
+| `ErrTimeMovedBackwards` | `Generate` | The system clock went back by more than 5 ms |
 
-## 🚀 Examples
+If the clock goes back by 5 ms or less, the node carries on from its last timestamp and IDs stay in order.
 
-Check out the [examples](./example) directory for:
+## Related projects
 
-- Basic usage
-- Custom configuration
-- Concurrent generation
-- Performance benchmarks
+SnowID is built by [Rixl](https://rixl.com), media infrastructure for video, images and feeds. The same ID format is available for [PostgreSQL](https://github.com/rixlhq/snowid-postgres) and [Rust](https://github.com/rixlhq/snowid-rust).
 
-### Thread-Safe Concurrent Usage
+More: [API reference](https://pkg.go.dev/github.com/rixlhq/snowid-go), [example program](https://github.com/rixlhq/snowid-go/blob/main/examples/main.go) and [changelog](https://github.com/rixlhq/snowid-go/blob/main/CHANGELOG.md).
 
-```go
-package main
-
-import (
-	"fmt"
-	"log"
-	"sync"
-	"github.com/qeeqez/snowid"
-)
-
-func main() {
-	// Create a shared node
-	node, _ := snowid.NewNode(1)
-
-	// Generate IDs concurrently
-	var wg sync.WaitGroup
-	for i := 0; i < 10; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			id, err := node.Generate()
-			if err != nil {
-				log.Printf("Error: %v", err)
-				return
-			}
-			fmt.Printf("Generated ID: %d\n", id)
-		}()
-	}
-	wg.Wait()
-}
-```
-
-## 📜 License
-
-MIT - See [LICENSE](LICENSE) for details
-
-## 🙏 Acknowledgments
-
-- Twitter's [Snowflake](https://github.com/twitter-archive/snowflake)
-- Discord's [Snowflake](https://discord.com/developers/docs/reference#snowflakes)
-- [SnowID Rust](https://github.com/qeeqez/snowid)
+Released under the [MIT License](https://github.com/rixlhq/snowid-go/blob/main/LICENSE).
