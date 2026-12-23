@@ -2,7 +2,7 @@
   <a href="https://github.com/rixlhq/snowid-go">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rixlhq/snowid-go/main/assets/snowid-icon-dark.svg">
-      <img alt="SnowID ロゴ" src="assets/snowid-icon-light.svg" height="88">
+      <img alt="SnowID ロゴ" src="../../assets/snowid-icon-light.svg" height="88">
     </picture>
   </a>
   <h1>Go 用 SnowID</h1>
@@ -14,7 +14,7 @@
 <a href="https://github.com/rixlhq/snowid-go/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-336791?style=for-the-badge&labelColor=000000" height="28"></a>
 
 <p>
-  <a href="README.md">English</a> ·
+  <a href="../../README.md">English</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="README.pt-BR.md">Português</a> ·
   <a href="README.es.md">Español</a> ·
@@ -65,7 +65,7 @@ func main() {
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rixlhq/snowid-go/main/assets/snowid-layout-dark.svg">
-  <img alt="uint64 の 151819733950271234 は、42 ビットのタイムスタンプ、10 ビットのノード ID、12 ビットのシーケンスに分解されます。同じ ID を Base62 で表すと BDKpYLONVK です。" src="assets/snowid-layout-light.svg" width="720">
+  <img alt="uint64 の 151819733950271234 は、42 ビットのタイムスタンプ、10 ビットのノード ID、12 ビットのシーケンスに分解されます。同じ ID を Base62 で表すと BDKpYLONVK です。" src="../../assets/snowid-layout-light.svg" width="720">
 </picture>
 
 タイムスタンプが先頭に来るため、ID は作成時刻の順にソートされます。各部分は ID から取り出せます。
@@ -211,4 +211,4 @@ SnowID は、動画・画像・フィード向けのメディアインフラを�
 
 [MIT License](https://github.com/rixlhq/snowid-go/blob/main/LICENSE) のもとで公開されています。
 
-この README は翻訳版であり、最新版は [English README](README.md) です。
+この README は翻訳版であり、最新版は [English README](../../README.md) です。
