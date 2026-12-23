@@ -3,8 +3,8 @@
 //
 // A SnowID is composed of:
 //   - 42 bits for time in milliseconds (gives us 139 years)
-//   - 10 bits for machine id (gives us 1024 machines)
-//   - 12 bits for sequence number (4096 unique IDs per millisecond per machine)
+//   - 10 bits for node ID (gives us 1024 nodes)
+//   - 12 bits for sequence number (4096 unique IDs per millisecond per node)
 package snowid
 
 import (
@@ -17,30 +17,30 @@ import (
 const (
 	// Bit lengths of SnowID ID parts.
 	timestampBits uint8 = 42 // Extended from Twitter's 41 bits to Discord's 42 bits
-	machineIDBits uint8 = 10
+	nodeIDBits    uint8 = 10
 	sequenceBits  uint8 = 12
 
 	// Max values for SnowID ID parts.
-	maxMachineID = int64(-1) ^ (int64(-1) << machineIDBits) // 1023
-	maxSequence  = int64(-1) ^ (int64(-1) << sequenceBits)  // 4095
+	maxNodeID   = int64(-1) ^ (int64(-1) << nodeIDBits)   // 1023
+	maxSequence = int64(-1) ^ (int64(-1) << sequenceBits) // 4095
 
 	// Bit shifts for composing SnowID ID.
-	timestampLeftShift = machineIDBits + sequenceBits
-	machineIDShift     = sequenceBits
+	timestampLeftShift = nodeIDBits + sequenceBits
+	nodeIDShift        = sequenceBits
 
 	// Time constants.
 	millisecond = int64(time.Millisecond / time.Nanosecond)
 
 	// Pre-calculated masks and limits.
 	timestampMask = uint64((1 << timestampBits) - 1)
-	machineIDMask = uint64((1 << machineIDBits) - 1)
+	nodeIDMask    = uint64((1 << nodeIDBits) - 1)
 	sequenceMask  = uint64((1 << sequenceBits) - 1)
 	maxTimestamp  = 1 << timestampBits
 )
 
 var (
 	ErrTimeMovedBackwards = errors.New("time has moved backwards")
-	ErrMachineIDTooLarge  = errors.New("machine ID must be between 0 and 1023")
+	ErrInvalidNodeID      = errors.New("node ID must be between 0 and 1023")
 	ErrSequenceOverflow   = errors.New("sequence overflow")
 	ErrInvalidEpoch       = errors.New("epoch must be a time in the past")
 
@@ -48,34 +48,34 @@ var (
 	defaultEpoch = time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 )
 
-// Node represents a snowid generator node/machine.
+// Node represents a snowid generator node.
 type Node struct {
-	mu               sync.Mutex
-	epoch            time.Time
-	epochMs          int64 // Cached epoch in milliseconds
-	machineID        int64
-	shiftedMachineID uint64 // Pre-shifted machine ID
-	time             int64
-	sequence         int64
-	mockTime         *int64
+	mu            sync.Mutex
+	epoch         time.Time
+	epochMs       int64 // Cached epoch in milliseconds
+	nodeID        int64
+	shiftedNodeID uint64 // Pre-shifted node ID
+	time          int64
+	sequence      int64
+	mockTime      *int64
 }
 
-// ID breaks down a snowid ID into its components.
-type ID struct {
+// Parts holds the three parts of an ID.
+type Parts struct {
 	Timestamp int64
-	MachineID int64
+	NodeID    int64
 	Sequence  int64
 }
 
 // NewNode creates a new snowid node that can generate unique IDs.
-func NewNode(machineID int64) (*Node, error) {
-	return NewNodeWithEpoch(machineID, defaultEpoch)
+func NewNode(nodeID int64) (*Node, error) {
+	return NewNodeWithEpoch(nodeID, defaultEpoch)
 }
 
 // NewNodeWithEpoch creates a new snowid node with custom epoch.
-func NewNodeWithEpoch(machineID int64, epoch time.Time) (*Node, error) {
-	if machineID < 0 || machineID > maxMachineID {
-		return nil, ErrMachineIDTooLarge
+func NewNodeWithEpoch(nodeID int64, epoch time.Time) (*Node, error) {
+	if nodeID < 0 || nodeID > maxNodeID {
+		return nil, ErrInvalidNodeID
 	}
 
 	if epoch.After(time.Now()) {
@@ -83,14 +83,14 @@ func NewNodeWithEpoch(machineID int64, epoch time.Time) (*Node, error) {
 	}
 
 	return &Node{
-		epoch:            epoch,
-		epochMs:          epoch.UnixNano() / millisecond,
-		machineID:        machineID,
-		shiftedMachineID: (uint64(machineID) & machineIDMask) << machineIDShift,
-		time:             0,
-		sequence:         0,
-		mockTime:         nil,
-		mu:               sync.Mutex{},
+		epoch:         epoch,
+		epochMs:       epoch.UnixNano() / millisecond,
+		nodeID:        nodeID,
+		shiftedNodeID: (uint64(nodeID) & nodeIDMask) << nodeIDShift,
+		time:          0,
+		sequence:      0,
+		mockTime:      nil,
+		mu:            sync.Mutex{},
 	}, nil
 }
 
@@ -145,11 +145,11 @@ func (n *Node) Generate() (uint64, error) {
 	return n.createID(timestamp, n.sequence), nil
 }
 
-// Decompose extracts the timestamp, machine ID and sequence from a snowid ID.
-func (n *Node) Decompose(id uint64) ID {
-	return ID{
+// Decompose extracts the timestamp, node ID and sequence from a snowid ID.
+func (n *Node) Decompose(id uint64) Parts {
+	return Parts{
 		Timestamp: int64((id >> timestampLeftShift) & timestampMask), // #nosec G115 -- masked to 42 bits
-		MachineID: int64((id >> machineIDShift) & machineIDMask),     // #nosec G115 -- masked to 10 bits
+		NodeID:    int64((id >> nodeIDShift) & nodeIDMask),           // #nosec G115 -- masked to 10 bits
 		Sequence:  int64(id & sequenceMask),                          // #nosec G115 -- masked to 12 bits
 	}
 }
@@ -160,9 +160,9 @@ func (n *Node) Time(id uint64) time.Time {
 	return n.epoch.Add(time.Duration(decomposed.Timestamp) * time.Millisecond)
 }
 
-// MaxMachineID returns the maximum allowed machine ID (1023 with default 10-bit config).
-func (n *Node) MaxMachineID() int64 {
-	return maxMachineID
+// MaxNodeID returns the maximum allowed node ID (1023 with default 10-bit config).
+func (n *Node) MaxNodeID() int64 {
+	return maxNodeID
 }
 
 // setMockTime sets a mock time for testing purposes.
@@ -177,6 +177,6 @@ func (n *Node) setMockTime(t *int64) {
 func (n *Node) createID(timestamp, sequence int64) uint64 {
 	// #nosec G115 -- values are masked to their bit ranges, preventing overflow
 	return (uint64(timestamp)&timestampMask)<<timestampLeftShift |
-		n.shiftedMachineID |
+		n.shiftedNodeID |
 		(uint64(sequence) & sequenceMask)
 }
