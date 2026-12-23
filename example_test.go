@@ -89,3 +89,34 @@ func ExampleNode_GenerateBatch() {
 	fmt.Println(ids[1023] > ids[0])
 	// Output: true
 }
+
+func ExampleNode_TryGenerate() {
+	node, err := snowid.NewNode(1)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	id, ok := node.TryGenerate()
+	if !ok {
+		fmt.Println("this millisecond is full, try again shortly")
+
+		return
+	}
+
+	fmt.Println(node.Decompose(id).NodeID)
+	// Output: 1
+}
+
+func ExampleNode_TryGenerateBatch() {
+	node, err := snowid.NewNode(1)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// A millisecond has 4,096 IDs, so this asks for more than it can get.
+	ids := make([]uint64, 5000)
+	written := node.TryGenerateBatch(ids)
+
+	fmt.Println(len(ids[:written]))
+	// Output: 4096
+}

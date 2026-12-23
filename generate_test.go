@@ -107,6 +107,14 @@ func TestGenerateAfterClockGoesBack(t *testing.T) {
 	if want := []uint64{node.idAt(last + 2), node.idAt(last + 3), node.idAt(last + 4)}; !slices.Equal(ids, want) {
 		t.Errorf("GenerateBatch = %d, want %d", ids, want)
 	}
+
+	if id, ok := node.TryGenerate(); ok {
+		t.Errorf("TryGenerate = %d, want no ID", id)
+	}
+
+	if got := node.TryGenerateBatch(ids); got != 0 {
+		t.Errorf("TryGenerateBatch = %d, want 0", got)
+	}
 }
 
 func TestClockBeforeEpoch(t *testing.T) {
@@ -174,6 +182,35 @@ func TestCatchUpAfterAnotherGoroutine(t *testing.T) {
 	}
 }
 
+func TestAvailable(t *testing.T) {
+	const now = 1000
+
+	node := newTestNode(t, 1, WithNodeBits(maxNodeBits)) // 64 IDs per millisecond
+	floor := node.floor(now)
+
+	tests := []struct {
+		name         string
+		current      uint64
+		first, count uint64
+	}{
+		{"new node", 0, floor, 64},
+		{"last millisecond is not full", floor - 10, floor, 64},
+		{"last millisecond is full", floor - 1, floor, 64},
+		{"one used", floor, floor + 1, 63},
+		{"one left", floor + 62, floor + 63, 1},
+		{"full", floor + 63, floor + 64, 0},
+		{"ahead of the clock", floor + 500, floor + 501, 0},
+	}
+
+	for _, tt := range tests {
+		first, count := node.available(tt.current, now)
+		if first != tt.first || count != tt.count {
+			t.Errorf("%s: got floor+%d and %d, want floor+%d and %d",
+				tt.name, first-floor, count, tt.first-floor, tt.count)
+		}
+	}
+}
+
 func TestFillMatchesIDAt(t *testing.T) {
 	for nodeBits := minNodeBits; nodeBits <= maxNodeBits; nodeBits++ {
 		node := newTestNode(t, 1<<nodeBits-2, WithNodeBits(nodeBits))
@@ -227,15 +264,97 @@ func TestGenerateBatchEmpty(t *testing.T) {
 	}
 }
 
+func TestTryGenerateNeverRunsAhead(t *testing.T) {
+	node := newTestNode(t, 1, WithNodeBits(maxNodeBits)) // 64 IDs per millisecond
+	ids := make([]uint64, 0, 1000)
+	refused := 0
+
+	for len(ids) < cap(ids) {
+		id, ok := node.TryGenerate()
+		if !ok {
+			refused++
+
+			continue
+		}
+
+		if got, now := node.Time(id), time.Now(); got.After(now) {
+			t.Fatalf("Time = %v, but the clock is at %v", got, now)
+		}
+
+		ids = append(ids, id)
+	}
+
+	assertIncreasing(t, ids)
+
+	if refused == 0 {
+		t.Error("TryGenerate never refused, want a refusal in each full millisecond")
+	}
+}
+
+func TestTryGenerateBatch(t *testing.T) {
+	for nodeBits := minNodeBits; nodeBits <= maxNodeBits; nodeBits++ {
+		perMillisecond := 1 << (22 - nodeBits)
+		tests := []struct{ size, want int }{
+			{0, 0},
+			{1, 1},
+			{perMillisecond, perMillisecond},
+			{perMillisecond + 1, perMillisecond},
+			{3 * perMillisecond, perMillisecond},
+		}
+
+		for _, tt := range tests {
+			// A new node always has a whole millisecond left.
+			node := newTestNode(t, 1, WithNodeBits(nodeBits))
+			ids := make([]uint64, tt.size)
+
+			got := node.TryGenerateBatch(ids)
+			if got != tt.want {
+				t.Fatalf("%d node bits: wrote %d of %d, want %d", nodeBits, got, tt.size, tt.want)
+			}
+
+			assertIncreasing(t, ids[:got])
+
+			for i, id := range ids[got:] {
+				if id != 0 {
+					t.Fatalf("%d node bits: ids[%d] was written", nodeBits, got+i)
+				}
+			}
+		}
+	}
+}
+
+func TestTryGenerateRecovers(t *testing.T) {
+	node := newTestNode(t, 1)
+	node.state.Store(node.floor(node.now() + 5))
+
+	if _, ok := node.TryGenerate(); ok {
+		t.Fatal("TryGenerate returned an ID ahead of the clock")
+	}
+
+	deadline := time.Now().Add(5 * time.Second)
+
+	for time.Now().Before(deadline) {
+		if _, ok := node.TryGenerate(); ok {
+			return
+		}
+
+		time.Sleep(time.Millisecond)
+	}
+
+	t.Error("TryGenerate didn't recover after the clock caught up")
+}
+
 func TestNoAllocations(t *testing.T) {
 	node := newTestNode(t, 1)
 	ids := make([]uint64, 5000)
 
 	for name, run := range map[string]func(){
-		"Generate":      func() { node.Generate() },
-		"GenerateBatch": func() { node.GenerateBatch(ids) },
-		"Decompose":     func() { node.Decompose(exampleID) },
-		"Time":          func() { node.Time(exampleID) },
+		"Generate":         func() { node.Generate() },
+		"GenerateBatch":    func() { node.GenerateBatch(ids) },
+		"TryGenerate":      func() { node.TryGenerate() },
+		"TryGenerateBatch": func() { node.TryGenerateBatch(ids) },
+		"Decompose":        func() { node.Decompose(exampleID) },
+		"Time":             func() { node.Time(exampleID) },
 	} {
 		if got := testing.AllocsPerRun(100, run); got != 0 {
 			t.Errorf("%s allocates %v times, want 0", name, got)
