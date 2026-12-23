@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/qeeqez/snowid"
+	"github.com/rixlhq/snowid-go"
 )
 
 func main() {
