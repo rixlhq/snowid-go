@@ -2,7 +2,7 @@
   <a href="https://github.com/rixlhq/snowid-go">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rixlhq/snowid-go/main/assets/snowid-icon-dark.svg">
-      <img alt="Logo do SnowID" src="assets/snowid-icon-light.svg" height="88">
+      <img alt="Logo do SnowID" src="../../assets/snowid-icon-light.svg" height="88">
     </picture>
   </a>
   <h1>SnowID para Go</h1>
@@ -14,7 +14,7 @@
 <a href="https://github.com/rixlhq/snowid-go/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-336791?style=for-the-badge&labelColor=000000" height="28"></a>
 
 <p>
-  <a href="README.md">English</a> ·
+  <a href="../../README.md">English</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <b>Português</b> ·
   <a href="README.es.md">Español</a> ·
@@ -65,7 +65,7 @@ O `1` é o ID do nó. Dê a cada nó que roda ao mesmo tempo seu próprio númer
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rixlhq/snowid-go/main/assets/snowid-layout-dark.svg">
-  <img alt="O uint64 151819733950271234 se divide em um timestamp de 42 bits, um ID de nó de 10 bits e uma sequência de 12 bits. Em Base62, o mesmo ID é BDKpYLONVK." src="assets/snowid-layout-light.svg" width="720">
+  <img alt="O uint64 151819733950271234 se divide em um timestamp de 42 bits, um ID de nó de 10 bits e uma sequência de 12 bits. Em Base62, o mesmo ID é BDKpYLONVK." src="../../assets/snowid-layout-light.svg" width="720">
 </picture>
 
 O timestamp vem primeiro, então os IDs ficam ordenados pelo momento da criação. Você pode extrair cada uma das partes:
@@ -211,4 +211,4 @@ Mais: [referência da API](https://pkg.go.dev/github.com/rixlhq/snowid-go), [pro
 
 Publicado sob a [Licença MIT](https://github.com/rixlhq/snowid-go/blob/main/LICENSE).
 
-Esta é uma tradução; o [README em inglês](README.md) é a versão mais atualizada.
+Esta é uma tradução; o [README em inglês](../../README.md) é a versão mais atualizada.

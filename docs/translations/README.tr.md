@@ -2,7 +2,7 @@
   <a href="https://github.com/rixlhq/snowid-go">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rixlhq/snowid-go/main/assets/snowid-icon-dark.svg">
-      <img alt="SnowID logosu" src="assets/snowid-icon-light.svg" height="88">
+      <img alt="SnowID logosu" src="../../assets/snowid-icon-light.svg" height="88">
     </picture>
   </a>
   <h1>Go için SnowID</h1>
@@ -14,7 +14,7 @@
 <a href="https://github.com/rixlhq/snowid-go/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-336791?style=for-the-badge&labelColor=000000" height="28"></a>
 
 <p>
-  <a href="README.md">English</a> ·
+  <a href="../../README.md">English</a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="README.pt-BR.md">Português</a> ·
   <a href="README.es.md">Español</a> ·
@@ -65,7 +65,7 @@ Buradaki `1`, node ID'sidir. Aynı anda çalışan her node'a kendi numarasını
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/rixlhq/snowid-go/main/assets/snowid-layout-dark.svg">
-  <img alt="151819733950271234 değerindeki uint64; 42 bitlik zaman damgası, 10 bitlik node ID'si ve 12 bitlik sıra numarasına ayrılır. Aynı ID'nin Base62 karşılığı BDKpYLONVK." src="assets/snowid-layout-light.svg" width="720">
+  <img alt="151819733950271234 değerindeki uint64; 42 bitlik zaman damgası, 10 bitlik node ID'si ve 12 bitlik sıra numarasına ayrılır. Aynı ID'nin Base62 karşılığı BDKpYLONVK." src="../../assets/snowid-layout-light.svg" width="720">
 </picture>
 
 Zaman damgası en başta gelir, böylece ID'ler oluşturulma zamanına göre sıralanır. Her bir parçayı ID'den geri okuyabilirsiniz:
@@ -211,4 +211,4 @@ Daha fazlası: [API referansı](https://pkg.go.dev/github.com/rixlhq/snowid-go),
 
 [MIT Lisansı](https://github.com/rixlhq/snowid-go/blob/main/LICENSE) altında yayımlanmıştır.
 
-Bu belge bir çeviridir; en güncel sürüm [İngilizce README](README.md) dosyasıdır.
+Bu belge bir çeviridir; en güncel sürüm [İngilizce README](../../README.md) dosyasıdır.
