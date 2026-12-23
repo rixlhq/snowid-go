@@ -2,791 +2,222 @@ package snowid
 
 import (
 	"errors"
-	"fmt"
-	"sync"
+	"math"
 	"testing"
 	"time"
 )
 
+// exampleID is the ID in the README diagram.
+const exampleID = 151819733950271234
+
 func TestNewNode(t *testing.T) {
-	tests := []struct {
-		name    string
-		nodeID  int64
-		wantErr bool
-	}{
-		{"valid node ID", 123, false},
-		{"zero node ID", 0, false},
-		{"max node ID", maxNodeID, false},
-		{"negative node ID", -1, true},
-		{"too large node ID", maxNodeID + 1, true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			node, err := NewNode(tt.nodeID)
-			if tt.wantErr {
-				if err == nil {
-					t.Error("expected error, got nil")
-				}
-			} else {
-				if err != nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-
-				if node.nodeID != tt.nodeID {
-					t.Errorf("node ID = %v, want %v", node.nodeID, tt.nodeID)
-				}
-			}
-		})
-	}
-}
-
-func TestNewNodeWithEpoch(t *testing.T) {
-	futureTime := time.Now().Add(time.Hour)
-	pastTime := time.Now().Add(-time.Hour)
-
-	tests := []struct {
-		name    string
-		nodeID  int64
-		epoch   time.Time
-		wantErr bool
-	}{
-		{"valid epoch", 123, pastTime, false},
-		{"future epoch", 123, futureTime, true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			node, err := NewNodeWithEpoch(tt.nodeID, tt.epoch)
-			if tt.wantErr {
-				if err == nil {
-					t.Error("expected error, got nil")
-				}
-			} else {
-				if err != nil {
-					t.Errorf("unexpected error: %v", err)
-				}
-
-				if !node.epoch.Equal(tt.epoch) {
-					t.Errorf("epoch = %v, want %v", node.epoch, tt.epoch)
-				}
-			}
-		})
-	}
-}
-
-func TestNode_Generate(t *testing.T) {
-	node, err := NewNode(1)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	// Generate multiple IDs
-	ids := make([]uint64, 0, 100)
-
-	for range 100 {
-		id, err := node.Generate()
-		if err != nil {
-			t.Errorf("failed to generate ID: %v", err)
-		}
-
-		ids = append(ids, id)
-	}
-
-	// Check uniqueness
-	seen := make(map[uint64]bool)
-	for _, id := range ids {
-		if seen[id] {
-			t.Error("generated duplicate ID")
-		}
-
-		seen[id] = true
-	}
-
-	// Check monotonicity
-	for i := 1; i < len(ids); i++ {
-		if ids[i] <= ids[i-1] {
-			t.Error("IDs are not monotonically increasing")
-		}
-	}
-}
-
-func runConcurrentTest(t *testing.T, workers, idsPerWorker int) {
-	t.Helper()
-	node, err := NewNode(1)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	var wg sync.WaitGroup
-
-	idChan := make(chan uint64, workers*idsPerWorker)
-	errChan := make(chan error, workers)
-
-	start := time.Now()
-	// Generate IDs concurrently
-	for range workers {
-		wg.Go(func() {
-			for range idsPerWorker {
-				id, err := node.Generate()
-				if err != nil {
-					// Use non-blocking send or just log
-					select {
-					case errChan <- err:
-					default:
-					}
-
-					return
-				}
-
-				idChan <- id
-			}
-		})
-	}
-
-	wg.Wait()
-	close(idChan)
-	close(errChan)
-
-	// Check for errors
-	for err := range errChan {
-		t.Errorf("error during concurrent generation: %v", err)
-	}
-
-	// Verify IDs
-	seen := make(map[uint64]bool)
-
-	var ids []uint64
-
-	for id := range idChan {
-		if seen[id] {
-			t.Errorf("duplicate ID found: %d", id)
-		}
-
-		seen[id] = true
-		ids = append(ids, id)
-	}
-
-	duration := time.Since(start)
-	t.Logf("Generated %d unique IDs in %v (%.2f IDs/sec)", len(ids), duration, float64(len(ids))/duration.Seconds())
-
-	// Verify count
-	expectedCount := workers * idsPerWorker
-	if len(ids) != expectedCount {
-		t.Errorf("got %d IDs, want %d", len(ids), expectedCount)
-	}
-}
-
-func TestNode_GenerateConcurrent(t *testing.T) {
-	runConcurrentTest(t, 10, 100)
-}
-
-func TestNode_GenerateHighConcurrency(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping high concurrency test in short mode")
-	}
-
-	runConcurrentTest(t, 100, 1000)
-}
-
-func TestNode_Decompose(t *testing.T) {
-	node, err := NewNode(123)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	id, err := node.Generate()
-	if err != nil {
-		t.Fatalf("failed to generate ID: %v", err)
-	}
-
-	decomposed := node.Decompose(id)
-
-	// Check node ID
-	if decomposed.NodeID != 123 {
-		t.Errorf("node ID = %v, want 123", decomposed.NodeID)
-	}
-
-	// Check sequence (should be 0 or small number)
-	if decomposed.Sequence < 0 || decomposed.Sequence > maxSequence {
-		t.Errorf("sequence = %v, should be between 0 and %v", decomposed.Sequence, maxSequence)
-	}
-
-	// Check timestamp
-	idTime := node.Time(id)
-
 	now := time.Now()
-	if idTime.After(now) || now.Sub(idTime) > time.Second {
-		t.Errorf("timestamp = %v, should be close to now (%v)", idTime, now)
-	}
-}
 
-func BenchmarkNode_Generate(b *testing.B) {
-	node, err := NewNode(1)
-	if err != nil {
-		b.Fatalf("failed to create node: %v", err)
-	}
-
-	for b.Loop() {
-		_, err := node.Generate()
-		if err != nil {
-			b.Fatalf("failed to generate ID: %v", err)
-		}
-	}
-}
-
-func BenchmarkNode_GenerateParallel(b *testing.B) {
-	node, err := NewNode(1)
-	if err != nil {
-		b.Fatalf("failed to create node: %v", err)
-	}
-
-	b.ResetTimer()
-	b.RunParallel(func(pb *testing.PB) {
-		for pb.Next() {
-			_, err := node.Generate()
-			if err != nil {
-				b.Fatalf("failed to generate ID: %v", err)
-			}
-		}
-	})
-}
-
-func TestNode_TimestampBoundaries(t *testing.T) {
-	node, err := NewNode(1)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	// Test maximum timestamp (42 bits)
-	maxTimestamp := int64((uint64(1) << 42) - 1) // Use uint64 for correct bit operation
-	id := node.createID(maxTimestamp, 0)
-
-	decomposed := node.Decompose(id)
-	if decomposed.Timestamp != maxTimestamp {
-		t.Errorf("max timestamp = %v, want %v", decomposed.Timestamp, maxTimestamp)
-	}
-
-	// Test zero timestamp
-	id = node.createID(0, 0)
-
-	decomposed = node.Decompose(id)
-	if decomposed.Timestamp != 0 {
-		t.Errorf("zero timestamp = %v, want 0", decomposed.Timestamp)
-	}
-}
-
-func TestNode_SequenceOverflow(t *testing.T) {
-	node, err := NewNode(1)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	// Set sequence to max value
-	node.sequence = maxSequence
-
-	// Generate should still work by waiting for next millisecond
-	id, err := node.Generate()
-	if err != nil {
-		t.Errorf("failed to generate ID after sequence overflow: %v", err)
-	}
-
-	// Decompose and verify sequence was reset
-	decomposed := node.Decompose(id)
-	if decomposed.Sequence > maxSequence {
-		t.Errorf("sequence = %v, want <= %v", decomposed.Sequence, maxSequence)
-	}
-}
-
-func TestNode_TimeAccuracy(t *testing.T) {
-	node, err := NewNode(1)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	now := time.Now().UTC()
-
-	id, err := node.Generate()
-	if err != nil {
-		t.Fatalf("failed to generate ID: %v", err)
-	}
-
-	idTime := node.Time(id)
-	timeDiff := idTime.Sub(now)
-
-	// Should be within reasonable bounds (1 second)
-	if timeDiff > time.Second || timeDiff < -time.Second {
-		t.Errorf("time difference too large: %v", timeDiff)
-	}
-}
-
-func TestNode_IDComponents(t *testing.T) {
 	tests := []struct {
-		timestamp int64
-		nodeID    int64
-		sequence  int64
+		name   string
+		nodeID int
+		opts   []Option
+		want   error
 	}{
-		{0, 0, 0},                            // All zeros
-		{int64((uint64(1) << 42) - 1), 0, 0}, // Max timestamp
-		{0, maxNodeID, 0},                    // Max node ID
-		{0, 0, maxSequence},                  // Max sequence
-		{int64((uint64(1) << 42) - 1), maxNodeID, maxSequence}, // All max values
-		{1234567, 789, 4000}, // Random values
-	}
-
-	node, err := NewNode(0)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	for _, tt := range tests {
-		id := node.createID(tt.timestamp, tt.sequence)
-		decomposed := node.Decompose(id)
-
-		if decomposed.Timestamp != tt.timestamp {
-			t.Errorf("timestamp = %v, want %v", decomposed.Timestamp, tt.timestamp)
-		}
-
-		if decomposed.Sequence != tt.sequence {
-			t.Errorf("sequence = %v, want %v", decomposed.Sequence, tt.sequence)
-		}
-	}
-}
-
-func TestNode_CustomEpochEdgeCases(t *testing.T) {
-	tests := []struct {
-		name    string
-		epoch   time.Time
-		wantErr bool
-	}{
-		{
-			"epoch at Unix zero time",
-			time.Unix(0, 0),
-			false,
-		},
-		{
-			"epoch one millisecond before now",
-			time.Now().Add(-time.Millisecond),
-			false,
-		},
-		{
-			"epoch exactly now",
-			time.Now(),
-			false,
-		},
-		{
-			"epoch one millisecond in future",
-			time.Now().Add(time.Millisecond),
-			true,
-		},
-		{
-			"epoch far in future",
-			time.Now().AddDate(1, 0, 0),
-			true,
-		},
+		{"smallest node ID", 0, nil, nil},
+		{"largest node ID", 1023, nil, nil},
+		{"negative node ID", -1, nil, ErrInvalidNodeID},
+		{"node ID too large", 1024, nil, ErrInvalidNodeID},
+		// A conversion to uint16 would turn this into the valid node ID 1.
+		{"node ID far too large", 1<<16 + 1, nil, ErrInvalidNodeID},
+		{"largest node ID with 6 bits", 63, []Option{WithNodeBits(6)}, nil},
+		{"node ID too large for 6 bits", 64, []Option{WithNodeBits(6)}, ErrInvalidNodeID},
+		{"largest node ID with 16 bits", 65535, []Option{WithNodeBits(16)}, nil},
+		{"node ID too large for 16 bits", 65536, []Option{WithNodeBits(16)}, ErrInvalidNodeID},
+		{"too few node bits", 1, []Option{WithNodeBits(5)}, ErrInvalidNodeBits},
+		{"too many node bits", 1, []Option{WithNodeBits(17)}, ErrInvalidNodeBits},
+		{"negative node bits", 1, []Option{WithNodeBits(-1)}, ErrInvalidNodeBits},
+		{"epoch now", 1, []Option{WithEpoch(now)}, nil},
+		{"epoch in the future", 1, []Option{WithEpoch(now.Add(time.Minute))}, ErrInvalidEpoch},
+		{"Unix epoch", 1, []Option{WithEpoch(time.Unix(0, 0))}, nil},
+		{"epoch 150 years ago", 1, []Option{WithEpoch(now.AddDate(-150, 0, 0))}, ErrInvalidEpoch},
+		{"zero epoch", 1, []Option{WithEpoch(time.Time{})}, ErrInvalidEpoch},
+		// These overflow an int64 of milliseconds.
+		{"latest epoch", 1, []Option{WithEpoch(time.Unix(math.MaxInt64, 0))}, ErrInvalidEpoch},
+		{"earliest epoch", 1, []Option{WithEpoch(time.Unix(math.MinInt64, 0))}, ErrInvalidEpoch},
+		{"last option wins", 1023, []Option{WithNodeBits(6), WithNodeBits(10)}, nil},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := NewNodeWithEpoch(1, tt.epoch)
-			if (err != nil) != tt.wantErr {
-				t.Errorf("NewNodeWithEpoch() error = %v, wantErr %v", err, tt.wantErr)
+			node, err := NewNode(tt.nodeID, tt.opts...)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("error = %v, want %v", err, tt.want)
+			}
+
+			if (node == nil) != (err != nil) {
+				t.Fatalf("node = %v with error %v", node, err)
+			}
+
+			if node != nil && node.NodeID() != tt.nodeID {
+				t.Errorf("NodeID() = %d, want %d", node.NodeID(), tt.nodeID)
 			}
 		})
 	}
 }
 
-func TestNode_ClockDrift(t *testing.T) {
-	node, err := NewNode(1)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	epochMs := node.epoch.UnixNano() / millisecond
-
-	// Test 1: Large clock drift should return error
-	t.Run("large drift", func(t *testing.T) {
-		now := time.Now().UTC().UnixNano() / millisecond
-		timestamp := now - epochMs
-		node.time = timestamp + 10 // Set 10ms drift
-
-		id, err := node.Generate()
-		if !errors.Is(err, ErrTimeMovedBackwards) {
-			t.Errorf("expected ErrTimeMovedBackwards, got %v (id=%v)", err, id)
-		}
-
-		if id != 0 {
-			t.Errorf("expected id = 0 on error, got %v", id)
-		}
-	})
-
-	// Test 2: Small clock drift (1ms) should work
-	t.Run("small drift", func(t *testing.T) {
-		now := time.Now().UTC().UnixNano() / millisecond
-		timestamp := now - epochMs
-		node.time = timestamp + 1 // Set 1ms drift
-		t.Logf("Current timestamp: %v, Stored timestamp: %v", timestamp, timestamp+1)
-
-		id, err := node.Generate()
-		if err != nil {
-			t.Errorf("failed to generate ID with small drift: %v (id=%v)", err, id)
-			return
-		}
-
-		// Verify ID components
-		decomposed := node.Decompose(id)
-		if decomposed.NodeID != 1 {
-			t.Errorf("node ID = %v, want 1 (id=%v)", decomposed.NodeID, id)
-		}
-
-		if decomposed.Timestamp != timestamp+1 {
-			t.Errorf("timestamp = %v, want %v (id=%v)", decomposed.Timestamp, timestamp+1, id)
-		}
-	})
-
-	// Test 3: Normal operation after resetting time
-	t.Run("normal operation", func(t *testing.T) {
-		now := time.Now().UTC().UnixNano() / millisecond
-		timestamp := now - epochMs
-		node.time = timestamp
-		t.Logf("Set timestamp to: %v", timestamp)
-
-		id, err := node.Generate()
-		if err != nil {
-			t.Errorf("failed to generate ID in normal operation: %v (id=%v)", err, id)
-			return
-		}
-
-		decomposed := node.Decompose(id)
-		if decomposed.NodeID != 1 {
-			t.Errorf("node ID = %v, want 1 (id=%v)", decomposed.NodeID, id)
-		}
-
-		if decomposed.Timestamp < timestamp {
-			t.Errorf("timestamp = %v, should be >= %v (id=%v)", decomposed.Timestamp, timestamp, id)
-		}
-	})
-}
-
-func TestNode_SequenceWait(t *testing.T) {
-	node, err := NewNode(1)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	// To trigger the sequence wait loop (busy-wait for next millisecond), we need:
-	// 1. n.time == current timestamp
-	// 2. n.sequence at max so it overflows to 0
-	// 3. Not using mock time (so it uses real time.Now())
-
-	// First, generate an ID to get a valid timestamp
-	id, err := node.Generate()
-	if err != nil {
-		t.Fatalf("failed to generate initial ID: %v", err)
-	}
-
-	// Get the timestamp from the ID we just generated
-	decomposed := node.Decompose(id)
-
-	// Set sequence to max value (so next increment overflows to 0)
-	node.sequence = maxSequence
-
-	// Set node.time to current timestamp so the condition n.time == timestamp is true
-	node.time = decomposed.Timestamp
-
-	// Generate should wait for next millisecond and succeed
-	id2, err := node.Generate()
-	if err != nil {
-		t.Fatalf("failed to generate ID with sequence wait: %v", err)
-	}
-
-	// Verify sequence was reset to 0
-	decomposed2 := node.Decompose(id2)
-	if decomposed2.Sequence != 0 {
-		t.Errorf("expected sequence reset to 0, got %d", decomposed2.Sequence)
-	}
-
-	// Verify timestamp advanced (or at least didn't go backwards)
-	if decomposed2.Timestamp < decomposed.Timestamp {
-		t.Errorf("timestamp went backwards: %d < %d", decomposed2.Timestamp, decomposed.Timestamp)
-	}
-}
-
-func TestNode_GenerateStress(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping stress test in short mode")
-	}
-
-	runConcurrentTest(t, 50, 10000)
-}
-
-func TestNode_MaxTimestampBoundary(t *testing.T) {
-	node, err := NewNode(0)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	// Test timestamp near 42-bit limit
-	maxTimestamp := int64((1 << timestampBits) - 1)
-	id := node.createID(maxTimestamp, 0)
-	decomposed := node.Decompose(id)
-
-	if decomposed.Timestamp != maxTimestamp {
-		t.Errorf("max timestamp not preserved, got %d, want %d", decomposed.Timestamp, maxTimestamp)
-	}
-
-	// Set mock time to a value that will result in max timestamp + 1
-	mockTime := node.epoch.UnixNano()/millisecond + (1 << timestampBits)
-	node.setMockTime(&mockTime)
-
-	// Reset node state
-	node.time = 0
-	node.sequence = 0
-
-	// Try to generate ID with timestamp beyond limit
-	_, err = node.Generate()
-	if err == nil {
-		t.Error("expected error for timestamp beyond 42-bit limit")
-	} else {
-		expectedTimestamp := int64(1 << timestampBits)
-
-		expectedError := fmt.Sprintf("timestamp out of range: %d", expectedTimestamp)
-		if err.Error() != expectedError {
-			t.Errorf("unexpected error message: got %v, want %v", err, expectedError)
-		}
-	}
-}
-
-func TestNode_TimeComponentValidation(t *testing.T) {
-	node, err := NewNode(0)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
+func TestConfigEpochLimits(t *testing.T) {
+	now := time.UnixMilli(5_000_000_000_000)
 
 	tests := []struct {
-		name      string
-		mockTime  int64
-		wantError bool
-		errorMsg  string
+		name  string
+		epoch time.Time
+		want  error
 	}{
-		{
-			name:      "time exactly at epoch",
-			mockTime:  node.epoch.UnixNano() / millisecond,
-			wantError: false,
-			errorMsg:  "",
-		},
-		{
-			name:      "time at max timestamp",
-			mockTime:  node.epoch.UnixNano()/millisecond + (1 << timestampBits),
-			wantError: true,
-			errorMsg:  "timestamp out of range: %d",
-		},
-		{
-			name:      "time near max timestamp",
-			mockTime:  node.epoch.UnixNano()/millisecond + ((1 << timestampBits) * 9 / 10),
-			wantError: false,
-			errorMsg:  "",
-		},
+		{"now", now, nil},
+		{"1 ms in the future", now.Add(time.Millisecond), ErrInvalidEpoch},
+		{"oldest that fits", now.Add(-maxTimestamp * time.Millisecond), nil},
+		{"1 ms too old", now.Add(-(maxTimestamp + 1) * time.Millisecond), ErrInvalidEpoch},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Reset node state for each test
-			node.time = 0
-			node.sequence = 0
+			cfg := config{nodeBits: defaultNodeBits, epoch: tt.epoch}
 
-			// Set mock time
-			node.setMockTime(&tt.mockTime)
-
-			// Calculate expected timestamp for error message
-			timestamp := tt.mockTime - node.epoch.UnixNano()/millisecond
-
-			// Try to generate ID
-			_, err := node.Generate()
-
-			if tt.wantError {
-				if err == nil {
-					t.Errorf("expected error for timestamp %d, got nil", timestamp)
-				} else if tt.errorMsg != "" && err.Error() != fmt.Sprintf(tt.errorMsg, timestamp) {
-					t.Errorf("unexpected error message: got %v, want %v", err, fmt.Sprintf(tt.errorMsg, timestamp))
-				}
-			} else {
-				if err != nil {
-					t.Errorf("unexpected error for timestamp %d: %v", timestamp, err)
-				}
+			err := cfg.validate(now)
+			if !errors.Is(err, tt.want) {
+				t.Errorf("error = %v, want %v", err, tt.want)
 			}
 		})
 	}
 }
 
-func TestNode_DecompositionEdgeCases(t *testing.T) {
-	node, err := NewNode(maxNodeID)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
+func TestNodeSettings(t *testing.T) {
+	node := newTestNode(t, 7)
+
+	if node.NodeBits() != 10 || node.MaxNodeID() != 1023 || node.MaxSequence() != 4095 {
+		t.Errorf("default layout = %d bits, node ID up to %d, sequence up to %d",
+			node.NodeBits(), node.MaxNodeID(), node.MaxSequence())
 	}
 
-	// Calculate maximum valid ID within int64 range
-	maxValidTimestamp := int64((1 << timestampBits) - 1)
-	maxID := node.createID(maxValidTimestamp, maxSequence)
+	want := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	if node.Epoch() != want {
+		t.Errorf("default epoch = %v, want %v", node.Epoch(), want)
+	}
 
+	// The epoch counts in whole milliseconds.
+	epoch := time.Date(2020, 1, 1, 0, 0, 0, 1_999_999, time.FixedZone("", 3600))
+
+	node = newTestNode(t, 7, WithEpoch(epoch))
+	if want := epoch.Truncate(time.Millisecond).UTC(); node.Epoch() != want {
+		t.Errorf("Epoch() = %v, want %v", node.Epoch(), want)
+	}
+}
+
+func TestAllNodeBits(t *testing.T) {
+	for nodeBits := minNodeBits; nodeBits <= maxNodeBits; nodeBits++ {
+		maxNodeID := 1<<nodeBits - 1
+		maxSequence := 1<<(22-nodeBits) - 1
+
+		node := newTestNode(t, maxNodeID, WithNodeBits(nodeBits))
+		if node.NodeBits() != nodeBits || node.NodeID() != maxNodeID ||
+			node.MaxNodeID() != maxNodeID || node.MaxSequence() != maxSequence {
+			t.Errorf("%d node bits: got %d bits, node ID %d of %d, sequence up to %d", nodeBits,
+				node.NodeBits(), node.NodeID(), node.MaxNodeID(), node.MaxSequence())
+		}
+
+		want := Parts{Timestamp: maxTimestamp, NodeID: maxNodeID, Sequence: maxSequence}
+		if got := node.Decompose(math.MaxUint64); got != want {
+			t.Errorf("%d node bits: Decompose(MaxUint64) = %+v, want %+v", nodeBits, got, want)
+		}
+	}
+}
+
+// TestDecomposeMatchesRust uses results of the Rust crate snowid 3.1.0.
+func TestDecomposeMatchesRust(t *testing.T) {
 	tests := []struct {
-		name string
-		id   uint64
-		want Parts
+		nodeBits int
+		id       uint64
+		want     Parts
 	}{
-		{
-			name: "maximum valid values",
-			id:   maxID,
-			want: Parts{
-				Timestamp: maxValidTimestamp,
-				NodeID:    maxNodeID,
-				Sequence:  maxSequence,
-			},
-		},
-		{
-			name: "zero values",
-			id:   0,
-			want: Parts{
-				Timestamp: 0,
-				NodeID:    0,
-				Sequence:  0,
-			},
-		},
-		{
-			name: "alternating bits",
-			id:   0x555555555555,
-			want: Parts{
-				Timestamp: int64(0x555555555555 >> (nodeIDBits + sequenceBits)),
-				NodeID:    (int64(0x555555555555) >> sequenceBits) & maxNodeID,
-				Sequence:  int64(0x555555555555) & maxSequence,
-			},
-		},
+		{6, exampleID, Parts{36196645248, 0, 3842}},
+		{6, 0xDEADBEEFCAFEF00D, Parts{3825590845227, 62, 61453}},
+		{6, math.MaxInt64, Parts{2199023255551, 63, 65535}},
+		{8, exampleID, Parts{36196645248, 0, 3842}},
+		{8, 0xDEADBEEFCAFEF00D, Parts{3825590845227, 251, 12301}},
+		{8, math.MaxInt64, Parts{2199023255551, 255, 16383}},
+		{10, exampleID, Parts{36196645248, 0, 3842}},
+		{10, 0xDEADBEEFCAFEF00D, Parts{3825590845227, 1007, 13}},
+		{10, math.MaxInt64, Parts{2199023255551, 1023, 4095}},
+		{12, exampleID, Parts{36196645248, 3, 770}},
+		{12, 0xDEADBEEFCAFEF00D, Parts{3825590845227, 4028, 13}},
+		{12, math.MaxInt64, Parts{2199023255551, 4095, 1023}},
+		{16, exampleID, Parts{36196645248, 60, 2}},
+		{16, 0xDEADBEEFCAFEF00D, Parts{3825590845227, 64448, 13}},
+		{16, math.MaxInt64, Parts{2199023255551, 65535, 63}},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := node.Decompose(tt.id)
-			if got != tt.want {
-				t.Errorf("Decompose() = %+v, want %+v", got, tt.want)
-			}
-		})
+		node := newTestNode(t, 1, WithNodeBits(tt.nodeBits))
+		if got := node.Decompose(tt.id); got != tt.want {
+			t.Errorf("%d node bits: Decompose(%d) = %+v, want %+v", tt.nodeBits, tt.id, got, tt.want)
+		}
 	}
 }
 
-func TestNode_BitPatternEdgeCases(t *testing.T) {
-	tests := []struct {
-		name      string
-		timestamp int64
-		nodeID    int64
-		sequence  int64
-	}{
-		{"all bits set in each component", (1 << timestampBits) - 1, maxNodeID, maxSequence},
-		{"alternating bits in timestamp", 0x555555555555 & ((1 << timestampBits) - 1), maxNodeID, maxSequence},
-		{"alternating bits in sequence", (1 << timestampBits) - 1, maxNodeID, 0x555},
-		{"single bit set in each component", 1 << (timestampBits - 1), 1 << (nodeIDBits - 1), 1 << (sequenceBits - 1)},
+func TestTime(t *testing.T) {
+	node := newTestNode(t, 1)
+
+	want := time.Date(2025, 2, 22, 22, 37, 25, 248_000_000, time.UTC)
+	if got := node.Time(exampleID); got != want {
+		t.Errorf("Time = %v, want %v", got, want)
 	}
 
-	node, err := NewNode(0)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
+	if got := node.Time(0); got != node.Epoch() {
+		t.Errorf("Time(0) = %v, want the epoch", got)
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			id := node.createID(tt.timestamp, tt.sequence)
-			decomposed := node.Decompose(id)
+	// Both limits are in the README.
+	if got := node.Time(math.MaxInt64).Year(); got != 2093 {
+		t.Errorf("IDs fit in a signed 64-bit integer until %d, want 2093", got)
+	}
 
-			if decomposed.Timestamp != tt.timestamp {
-				t.Errorf("timestamp mismatch, got %d, want %d", decomposed.Timestamp, tt.timestamp)
-			}
+	if got := node.Time(math.MaxUint64).Year(); got != 2163 {
+		t.Errorf("timestamps last until %d, want 2163", got)
+	}
 
-			if decomposed.Sequence != tt.sequence {
-				t.Errorf("sequence mismatch, got %d, want %d", decomposed.Sequence, tt.sequence)
-			}
-		})
+	epoch := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	node = newTestNode(t, 1, WithEpoch(epoch))
+	if got, want := node.Time(exampleID), epoch.Add(36196645248*time.Millisecond); got != want {
+		t.Errorf("Time with a custom epoch = %v, want %v", got, want)
 	}
 }
 
-func TestNode_MillisecondPrecision(t *testing.T) {
-	node, err := NewNode(0)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
+func FuzzDecompose(f *testing.F) {
+	f.Add(uint64(0), 6)
+	f.Add(uint64(exampleID), 10)
+	f.Add(uint64(math.MaxInt64), 12)
+	f.Add(uint64(math.MaxUint64), 16)
 
-	// Generate IDs with precise timing
-	start := time.Now()
-
-	var (
-		lastID   uint64
-		lastTime time.Time
-	)
-
-	// Generate IDs for 10ms
-
-	for time.Since(start) < 10*time.Millisecond {
-		id, err := node.Generate()
-		if err != nil {
-			t.Fatalf("failed to generate ID: %v", err)
+	f.Fuzz(func(t *testing.T, id uint64, nodeBits int) {
+		if nodeBits < minNodeBits || nodeBits > maxNodeBits {
+			t.Skip()
 		}
 
-		currentTime := node.Time(id)
+		node := newTestNode(t, 0, WithNodeBits(nodeBits))
+		parts := node.Decompose(id)
 
-		if lastID != 0 {
-			// Check time difference is not less than 0
-			diff := currentTime.Sub(lastTime)
-			if diff < 0 {
-				t.Errorf("time went backwards: %v", diff)
-			}
-
-			// Check millisecond precision
-			if diff > time.Millisecond {
-				decomp1 := node.Decompose(lastID)
-
-				decomp2 := node.Decompose(id)
-				if decomp2.Timestamp-decomp1.Timestamp > 1 {
-					t.Errorf("time gap too large: %d ms", decomp2.Timestamp-decomp1.Timestamp)
-				}
-			}
+		if parts.NodeID < 0 || parts.NodeID > node.MaxNodeID() {
+			t.Errorf("node ID %d is out of range", parts.NodeID)
 		}
 
-		lastID = id
-		lastTime = currentTime
-	}
-}
+		if parts.Sequence < 0 || parts.Sequence > node.MaxSequence() {
+			t.Errorf("sequence %d is out of range", parts.Sequence)
+		}
 
-func TestNode_MaxNodeID(t *testing.T) {
-	node, err := NewNode(0)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
+		// Put the ID back together with arithmetic instead of shifts.
+		sequences := uint64(node.MaxSequence()) + 1
+		nodes := uint64(node.MaxNodeID()) + 1
 
-	got := node.MaxNodeID()
-	if got != maxNodeID {
-		t.Errorf("MaxNodeID() = %v, want %v", got, maxNodeID)
-	}
-
-	if got != 1023 {
-		t.Errorf("MaxNodeID() = %v, want 1023 (default 10-bit config)", got)
-	}
-}
-
-func TestNode_SequenceOverflowMockMode(t *testing.T) {
-	node, err := NewNode(1)
-	if err != nil {
-		t.Fatalf("failed to create node: %v", err)
-	}
-
-	// Set up mock time
-	mockTime := node.epochMs + 1000 // 1 second after epoch
-	node.setMockTime(&mockTime)
-
-	// Set sequence to max value and same timestamp
-	node.time = 1000
-	node.sequence = maxSequence
-
-	// Generate should return ErrSequenceOverflow in mock mode
-	_, err = node.Generate()
-	if !errors.Is(err, ErrSequenceOverflow) {
-		t.Errorf("expected ErrSequenceOverflow, got %v", err)
-	}
+		got := (uint64(parts.Timestamp)*nodes+uint64(parts.NodeID))*sequences + uint64(parts.Sequence)
+		if got != id {
+			t.Errorf("parts %+v make ID %d, want %d", parts, got, id)
+		}
+	})
 }
