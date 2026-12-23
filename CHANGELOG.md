@@ -2,6 +2,13 @@
 
 SnowID Go is a high-performance, distributed-ready Snowflake ID generator for Go. It generates 64-bit, time-sorted, unique identifiers with zero allocations and thread-safe implementation.
 
+## [1.1.2](https://github.com/rixlhq/snowid-go/compare/v1.1.1...v1.1.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **readme:** move translations to docs/translations ([d71934f](https://github.com/rixlhq/snowid-go/commit/d71934ffbe625a728d96ae4998c5f314f72267af))
+
 ## [1.1.1](https://github.com/rixlhq/snowid-go/compare/v1.1.0...v1.1.1) (2026-12-23)
 
 
